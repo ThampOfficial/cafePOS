@@ -29,7 +29,7 @@
 - `Index.html` คือหน้า POS สำหรับพนักงาน ต้องเข้าด้วย PIN
 - `Order.html` คือหน้าสั่งของลูกค้า เปิดผ่านลิงก์ `?t=<เลขโต๊ะ>`
 
-ใช้งานจริง: https://script.google.com/macros/s/AKfycbwykIxRCIgMfzRHVnXSgdnNGY3wF3gm6RuFjJZVIG3AqtgyK5ZOth3YvO_b9HVyoUucFw/exec
+ใช้งานจริง: https://script.google.com/macros/s/AKfycbwdAGn0HjS53mNOiekgqmEoIZ4CRgnL__660uh_QODEjp6c4p9qSeNanXhAdJYHCQBudw/exec
 ลิงก์ลูกค้า: https://thampofficial.github.io/cafePOS/order.html?t=<เลขโต๊ะ>
 (`order.html` ส่งต่อไปที่ Apps Script ถ้า deploy ใหม่แล้วลิงก์เปลี่ยน ให้แก้ตัวแปร `APP` ใน `order.html`)
 

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* Layout: single column phone menu, sticky category bar, fixed cart bar at the bottom */
+:root{
+  --bg:#F3F5F2; --surface:#FFFFFF; --surface-2:#E6EBE6; --ink:#18221E; --muted:#5A6862; --line:#D6DDD7;
+  --accent:#1F5C4A; --accent-ink:#FFFFFF; --accent-soft:#D7E8E0; --crema:#B9771E; --crema-soft:#F4E6CF;
+  --ok:#2E7D4F; --bad:#B23A3A;
+  --f-display:"Bai Jamjuree","IBM Plex Sans Thai",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans Thai",system-ui,-apple-system,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#101513; --surface:#18201C; --surface-2:#222B27; --ink:#E6ECE8; --muted:#97A59E; --line:#2E3934;
+  --accent:#57AE8C; --accent-ink:#0C1310; --accent-soft:#1E3A30; --crema:#E3A853; --crema-soft:#3A2D18;
+  --ok:#5CBF85; --bad:#E07A72; color-scheme:dark}}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.2;text-wrap:balance}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+header{background:var(--accent);color:var(--accent-ink);padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:18px}
+header .wrap{display:flex;align-items:center;gap:12px}
+header h1{font-size:22px;margin-right:auto}
+header .addr{font-size:13px;opacity:.85;margin-top:2px}
+.tablebadge{background:var(--accent-ink);color:var(--accent);border-radius:12px;padding:6px 12px;text-align:center;line-height:1.1}
+.tablebadge small{display:block;font-size:11px}
+.tablebadge b{font-family:var(--f-display);font-size:22px}
+
+.catbar{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
+.catbar .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.myorders{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding:12px 14px;background:var(--crema-soft);border:1px solid var(--crema);border-radius:12px;font-weight:600;width:100%;text-align:left}
+
+section.cat h2{font-size:17px;margin:22px 0 8px;color:var(--muted);letter-spacing:.02em}
+.item{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 14px;margin-bottom:8px;width:100%;text-align:left}
+.item .nm{font-weight:600}
+.item .sub{font-size:13px;color:var(--muted)}
+.item .pr{margin-left:auto;font-family:var(--f-mono);font-weight:600;white-space:nowrap}
+.item .plus{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:20px;line-height:1}
+.item[disabled]{opacity:.45}
+.item .cnt{background:var(--crema);color:#fff;border-radius:9px;font-size:12px;padding:0 7px;font-family:var(--f-mono)}
+
+.cartbar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:linear-gradient(to top,var(--bg) 70%,transparent)}
+.cartbar button{max-width:640px;margin:0 auto;display:flex;width:100%;justify-content:space-between;align-items:center;background:var(--accent);color:var(--accent-ink);border:0;border-radius:14px;padding:15px 18px;font-weight:600;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+
+.scrim{position:fixed;inset:0;background:rgba(10,16,13,.5);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:min(640px,100%);max-height:90%;overflow:auto;border-radius:18px 18px 0 0;padding:20px max(18px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));display:grid;gap:14px}
+.sheet h3{font-size:21px}
+.optg{display:grid;gap:6px}
+.optg label{font-size:13px;color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;font-size:15px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.row.total{font-family:var(--f-display);font-size:22px;font-weight:700}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 16px;font-weight:600}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.big{width:100%;padding:15px;font-size:17px}
+.btn:disabled{opacity:.5}
+.line{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.line .md{font-size:13px;color:var(--muted)}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2)}
+.line .amt{grid-row:1/4;grid-column:2;align-self:center;font-family:var(--f-mono);font-weight:600}
+.in{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.muted{color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin:0}
+.err{color:var(--bad);font-size:14px;margin:0}
+
+.ocard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px;display:grid;gap:10px}
+.ocard .hd{display:flex;align-items:center;gap:10px}
+.ocard .no{font-family:var(--f-mono);font-size:20px;font-weight:600}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.step{text-align:center;font-size:11.5px;color:var(--muted)}
+.step i{display:block;height:6px;border-radius:3px;background:var(--surface-2);margin-bottom:4px}
+.step.on{color:var(--ink);font-weight:600}
+.step.on i{background:var(--accent)}
+.pill{display:inline-block;font-size:12.5px;padding:2px 9px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.pill.ok{background:var(--accent-soft);color:var(--ok)}
+.pill.warn{background:var(--crema-soft);color:var(--crema)}
+.pill.bad{background:var(--surface-2);color:var(--bad)}
+.paybox{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px;display:grid;gap:10px;justify-items:center;text-align:center}
+.qrbox{background:#fff;padding:10px;border-radius:10px}
+.center{text-align:center;padding:60px 16px;color:var(--muted)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;z-index:60;font-size:14px;max-width:calc(100% - 32px);text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div><h1 id="shop">กำลังโหลดเมนู…</h1><div class="addr" id="addr"></div></div><div class="tablebadge" id="tbadge" hidden><small>โต๊ะ</small><b id="tno"></b></div></div></header>
+<div id="view"></div>
+<div class="cartbar" id="cartbar" hidden><button id="cartBtn"></button></div>
+<div id="modalRoot"></div>
+
+<script>
+let TABLE='',M=null,VIEW='menu',CAT='',cart=[],note='',myIds=[],myOrders=[],pollT=null;
+const LS='cafe-order-';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(+n||0).toLocaleString('th-TH',{minimumFractionDigits:(+n)%1?2:0,maximumFractionDigits:2});
+const baht=n=>'฿'+fmt(n);
+const pad3=n=>String(n).padStart(3,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+function api(fn,...a){return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(e instanceof Error?e:new Error(String(e&&e.message||e))))[fn](...a))}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+function lsGet(k){try{return JSON.parse(localStorage.getItem(LS+k))}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v))}catch(e){}}
+
+function priceLine(m,sel){
+  if(!m.drink)return{unit:m.price,mods:''};
+  const O=M.opt,k=m.milk?sel.milk:-1;
+  const unit=m.price+O.temp[sel.temp][1]+O.size[sel.size][1]+(k>=0?O.milk[k][1]:0)+(sel.shot?M.shot:0);
+  const mods=[O.temp[sel.temp][0],O.size[sel.size][0],'หวาน '+O.sweet[sel.sweet][0],k>=0?O.milk[k][0]:null,sel.shot?'+ช็อต':null].filter(Boolean).join(' · ');
+  return{unit,mods};
+}
+function totals(){
+  const sub=cart.reduce((a,x)=>a+x.unit*x.qty,0);let vat=0,total=sub;
+  if(M.vatMode==='excl'){vat=sub*M.vatRate/100;total=sub+vat}else if(M.vatMode==='incl'){vat=sub*M.vatRate/(100+M.vatRate)}
+  const r=n=>Math.round(n*100)/100;return{sub:r(sub),vat:r(vat),total:r(total)};
+}
+
+/* ---------- boot ---------- */
+google.script.url.getLocation(loc=>{
+  TABLE=String((loc.parameter&&loc.parameter.t)||'').slice(0,12);
+  if(TABLE){$('#tbadge').hidden=false;$('#tno').textContent=TABLE}
+  const saved=lsGet('mine');
+  if(saved&&saved.day===today())myIds=saved.ids||[];
+  api('publicMenu').then(d=>{
+    M=d;$('#shop').textContent=d.shop;$('#addr').textContent=d.addr||'';document.title=d.shop+' · สั่งจากโต๊ะ';
+    if(d.closed){$('#view').innerHTML='<div class="center wrap">ตอนนี้ร้านปิดรับออเดอร์จากโต๊ะชั่วคราว<br>สั่งที่เคาน์เตอร์ได้เลยค่ะ</div>';return}
+    if(!TABLE){$('#view').innerHTML='<div class="center wrap">ไม่พบเลขโต๊ะ<br>กรุณาสแกน QR ที่ติดบนโต๊ะอีกครั้ง</div>';return}
+    CAT=d.cats[0]||'';render();
+    if(myIds.length)refreshMine();
+  }).catch(e=>{$('#view').innerHTML='<div class="center wrap">โหลดเมนูไม่สำเร็จ<br>ลองรีเฟรชหน้านี้อีกครั้ง<br><small>'+esc(e.message)+'</small></div>'});
+});
+
+function render(){VIEW==='menu'?rMenu():rMine();rCartBar()}
+
+/* ---------- menu ---------- */
+function rMenu(){
+  const cats=M.cats.filter(c=>M.menu.some(m=>m.cat===c));
+  const others=M.menu.filter(m=>!M.cats.includes(m.cat));
+  const groups=cats.map(c=>[c,M.menu.filter(m=>m.cat===c)]);if(others.length)groups.push(['อื่นๆ ',others]);
+  const unpaid=myOrders.filter(o=>o.status!=='void');
+  $('#view').innerHTML=`<div class="catbar"><div class="wrap">${groups.map(([c])=>`<button class="chip" data-jump="${esc(c)}" aria-pressed="${CAT===c}">${esc(c)}</button>`).join('')}</div></div>
+  <div class="wrap">
+  ${myIds.length?`<button class="myorders" data-mine>ออเดอร์ของฉัน (${myIds.length})<span>${unpaid.some(o=>o.status==='ready')?'พร้อมเสิร์ฟแล้ว →':'ดูสถานะ →'}</span></button>`:''}
+  ${groups.map(([c,items])=>`<section class="cat" id="cat-${esc(c)}"><h2>${esc(c)}</h2>
+   ${items.map(m=>{const n=cart.filter(x=>x.id===m.id).reduce((a,x)=>a+x.qty,0);return`<button class="item" data-add="${m.id}" ${m.soldout?'disabled':''}>
+    <div><div class="nm">${esc(m.name)} ${n?`<span class="cnt">${n}</span>`:''}</div><div class="sub">${m.soldout?'หมดแล้ว':m.drink?'ร้อน · เย็น · ปั่น':m.left!==null&&m.left<=3?'เหลือ '+m.left+' ชิ้น':''}</div></div>
+    <span class="pr">${baht(m.price)}</span>${m.soldout?'':'<span class="plus" aria-hidden="true">+</span>'}</button>`}).join('')}</section>`).join('')}
+  </div>`;
+}
+function rCartBar(){
+  const n=cart.reduce((a,x)=>a+x.qty,0);
+  $('#cartbar').hidden=VIEW!=='menu'||!n;
+  if(n)$('#cartBtn').innerHTML=`<span>ดูตะกร้า · ${n} รายการ</span><span class="num">${baht(totals().total)}</span>`;
+}
+function sheet(html,bind){
+  const r=$('#modalRoot');r.innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  $('#scrim').onclick=e=>{if(e.target.id==='scrim')close()};
+  r.querySelectorAll('[data-close]').forEach(b=>b.onclick=close);bind&&bind(r);
+}
+function close(){$('#modalRoot').innerHTML=''}
+
+function addItem(id){
+  const m=M.menu.find(x=>x.id===id);if(!m||m.soldout)return;
+  if(!m.drink)return push(m,null);
+  const sel={temp:1,size:0,sweet:2,milk:0,shot:0},O=M.opt;
+  const draw=()=>{
+    const {unit}=priceLine(m,sel);
+    const g=(k,l)=>`<div class="optg"><label>${l}</label><div class="seg">${O[k].map((o,i)=>`<button data-o="${k}" data-i="${i}" aria-pressed="${sel[k]===i}">${o[0]}${o[1]?` +${o[1]}`:''}</button>`).join('')}</div></div>`;
+    sheet(`<h3>${esc(m.name)}</h3>${g('temp','แบบ')}${g('size','ขนาด')}${g('sweet','ความหวาน')}${m.milk?g('milk','นม'):''}
+      <div class="optg"><label>เพิ่มเติม</label><div class="seg"><button data-o="shot" data-i="${sel.shot?0:1}" aria-pressed="${!!sel.shot}">เพิ่มช็อตกาแฟ +${M.shot}</button></div></div>
+      <button class="btn pri big" id="ok">ใส่ตะกร้า · ${baht(unit)}</button>`,r=>{
+      r.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{sel[b.dataset.o]=+b.dataset.i;draw()});
+      r.querySelector('#ok').onclick=()=>{push(m,{...sel});close()};
+    });
+  };draw();
+}
+function push(m,sel){
+  const inCart=cart.filter(x=>x.id===m.id).reduce((a,x)=>a+x.qty,0);
+  if(m.left!==null&&inCart>=m.left){toast(m.name+' เหลือ '+m.left+' ชิ้น');return}
+  const {unit,mods}=sel?priceLine(m,sel):{unit:m.price,mods:''};
+  const ex=cart.find(x=>x.id===m.id&&x.mods===mods);
+  if(ex)ex.qty++;else cart.push({id:m.id,name:m.name,unit,qty:1,mods,sel});
+  toast('เพิ่ม '+m.name+' แล้ว');render();
+}
+function openCart(){
+  const t=totals();
+  sheet(`<div class="row"><h3>ตะกร้า · โต๊ะ ${esc(TABLE)}</h3><button class="btn" data-close>ปิด</button></div>
+   <div>${cart.map((x,i)=>`<div class="line"><b>${esc(x.name)}</b>${x.mods?`<span class="md">${esc(x.mods)}</span>`:''}<span class="qty"><button data-q="${i}" data-d="-1" aria-label="ลด">−</button><span class="num">${x.qty}</span><button data-q="${i}" data-d="1" aria-label="เพิ่ม">+</button></span><span class="amt">${fmt(x.unit*x.qty)}</span></div>`).join('')}</div>
+   <textarea class="in" id="note" rows="2" maxlength="120" placeholder="หมายเหตุถึงร้าน เช่น ไม่ใส่น้ำแข็ง แยกแก้ว">${esc(note)}</textarea>
+   ${M.vatMode==='excl'?`<div class="row"><span class="muted">VAT ${M.vatRate}%</span><span class="num">${fmt(t.vat)}</span></div>`:''}
+   <div class="row total"><span>รวม</span><span class="num">${baht(t.total)}</span></div>
+   <p class="note">ส่งออเดอร์แล้วชำระเงินได้ที่เคาน์เตอร์ หรือสแกนพร้อมเพย์ในหน้าถัดไป</p>
+   <p class="err" id="err" hidden></p>
+   <button class="btn pri big" id="send">ส่งออเดอร์เข้าร้าน</button>`,r=>{
+    r.querySelector('#note').oninput=e=>note=e.target.value;
+    r.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const x=cart[+b.dataset.q];x.qty+=+b.dataset.d;
+      const m=M.menu.find(y=>y.id===x.id);if(m&&m.left!==null&&cart.filter(y=>y.id===m.id).reduce((a,y)=>a+y.qty,0)>m.left){x.qty--;toast('เหลือแค่ '+m.left+' ชิ้น')}
+      if(x.qty<=0)cart.splice(+b.dataset.q,1);render();cart.length?openCart():close()});
+    const s=r.querySelector('#send');
+    s.onclick=()=>{
+      s.disabled=true;s.textContent='กำลังส่ง…';
+      api('publicPlaceOrder',TABLE,cart.map(x=>({id:x.id,qty:x.qty,sel:x.sel})),note.trim()).then(o=>{
+        myIds.push(o.id);lsSet('mine',{day:today(),ids:myIds});myOrders.push(o);
+        cart=[];note='';close();VIEW='mine';render();window.scrollTo(0,0);startPoll();
+      }).catch(e=>{s.disabled=false;s.textContent='ส่งออเดอร์เข้าร้าน';const er=r.querySelector('#err');er.hidden=false;er.textContent=e.message;
+        api('publicMenu').then(d=>{if(!d.closed){M=d;render()}}).catch(()=>{})});
+    };
+  });
+}
+
+/* ---------- my orders ---------- */
+const STEPS=[['new','ส่งแล้ว'],['wait','ร้านรับแล้ว'],['make','กำลังทำ'],['ready','พร้อมเสิร์ฟ']];
+function rMine(){
+  const list=myOrders.slice().sort((a,b)=>b.ts-a.ts);
+  const unpaid=list.filter(o=>!o.paid&&o.status!=='void');
+  const due=Math.round(unpaid.reduce((a,o)=>a+o.total,0)*100)/100;
+  $('#view').innerHTML=`<div class="wrap" style="padding-top:16px">
+   <div class="row"><h2 style="font-size:20px">ออเดอร์ของฉัน</h2><button class="btn" data-menu>+ สั่งเพิ่ม</button></div>
+   ${!list.length?'<div class="center">กำลังโหลด…</div>':''}
+   ${list.map(o=>{const idx=STEPS.findIndex(s=>s[0]===o.status);const done=o.status==='done';return`<div class="ocard">
+    <div class="hd"><span class="no">#${pad3(o.no)}</span><span class="muted" style="font-size:13px">โต๊ะ ${esc(o.table)} · ${new Date(o.ts).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}</span>
+     <span style="margin-left:auto">${o.status==='void'?'<span class="pill bad">ร้านยกเลิก</span>':o.paid?'<span class="pill ok">ชำระแล้ว</span>':'<span class="pill warn">ยังไม่ชำระ</span>'}</span></div>
+    ${o.status==='void'?'<p class="note">ร้านยกเลิกออเดอร์นี้ สอบถามพนักงานได้เลยค่ะ</p>':done?'<p class="note" style="color:var(--ok);font-weight:600">เสิร์ฟแล้ว ทานให้อร่อยนะคะ</p>':`<div class="steps">${STEPS.map((s,i)=>`<div class="step ${i<=idx?'on':''}"><i></i>${s[1]}</div>`).join('')}</div>`}
+    <div>${o.items.map(x=>`<div class="row" style="font-size:15px"><span>${x.qty} × ${esc(x.name)}${x.mods?`<br><span class="muted" style="font-size:12.5px">${esc(x.mods)}</span>`:''}</span><span class="num">${fmt(x.unit*x.qty)}</span></div>`).join('')}</div>
+    <div class="row" style="font-weight:600"><span>รวม</span><span class="num">${baht(o.total)}</span></div></div>`}).join('')}
+   ${due>0?`<div class="paybox"><h3 style="font-size:18px">ยอดที่ต้องชำระ <span class="num">${baht(due)}</span></h3>
+     ${M.promptpay?`<div class="qrbox" id="qr"></div><p class="note">สแกนจ่ายด้วยแอปธนาคาร แล้วแจ้งพนักงานพร้อมสลิป หรือชำระที่เคาน์เตอร์ได้เลย</p>`:'<p class="note">ชำระเงินที่เคาน์เตอร์ได้เลยค่ะ</p>'}</div>`:''}
+   <p class="note" style="text-align:center;margin-top:16px">หน้านี้อัปเดตสถานะเองทุกไม่กี่วินาที</p></div>`;
+  if(due>0&&M.promptpay&&typeof QRCode!=='undefined')new QRCode($('#qr'),{text:ppPayload(M.promptpay,due),width:200,height:200,correctLevel:QRCode.CorrectLevel.M});
+}
+function refreshMine(){
+  return api('publicOrderStatus',myIds).then(l=>{
+    const before=JSON.stringify(myOrders.map(o=>[o.id,o.status,o.paid]));
+    myOrders=l;
+    const ready=l.filter(o=>o.status==='ready').length,wasReady=JSON.parse(before).filter(x=>x[1]==='ready').length;
+    if(ready>wasReady&&before!=='[]')toast('ออเดอร์พร้อมเสิร์ฟแล้ว');
+    if(JSON.stringify(l.map(o=>[o.id,o.status,o.paid]))!==before)render();
+    if(l.length&&l.every(o=>o.status==='done'&&o.paid||o.status==='void'))stopPoll();
+  }).catch(()=>{});
+}
+function startPoll(){clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)refreshMine()},8000)}
+function stopPoll(){clearInterval(pollT);pollT=null}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&myIds.length){refreshMine();if(!pollT)startPoll()}});
+
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+function ppPayload(id,amt){
+  const f=(t,v)=>t+String(v.length).padStart(2,'0')+v;id=String(id).replace(/\D/g,'');
+  const acct=id.length>=13?f('02',id):f('01',('0000000000000'+'66'+id.replace(/^0/,'')).slice(-13));
+  const p=f('00','01')+f('01','12')+f('29',f('00','A000000677010111')+acct)+f('53','764')+f('54',amt.toFixed(2))+f('58','TH')+'6304';
+  return p+crc16(p);
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.add)addItem(d.add);
+  else if(t.id==='cartBtn')openCart();
+  else if(d.jump!==undefined){CAT=d.jump;document.querySelectorAll('[data-jump]').forEach(b=>b.setAttribute('aria-pressed',b===t));const s=document.getElementById('cat-'+d.jump);if(s)window.scrollTo({top:s.offsetTop-60,behavior:'smooth'})}
+  else if(d.mine!==undefined){VIEW='mine';render();window.scrollTo(0,0);refreshMine();startPoll()}
+  else if(d.menu!==undefined){VIEW='menu';render();window.scrollTo(0,0)}
+});
+</script>
+</body>
+</html>

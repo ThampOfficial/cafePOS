@@ -7,7 +7,8 @@
 
 const TZ = 'Asia/Bangkok';
 const ORD_COLS = ['id','date','no','ts','source','table','note','items','sub','disc','vat','total','pay','paid','received','change','status'];
-const MENU_COLS = ['id','cat','name','price','drink','milk','stock','active'];
+const MENU_COLS = ['id','cat','name','price','drink','milk','stock','active','desc','img'];
+const IMG_FOLDER = 'Cafe POS รูปเมนู';
 const OPT = {
   temp:  [['ร้อน',0],['เย็น',5],['ปั่น',10]],
   size:  [['ปกติ',0],['ใหญ่',15]],
@@ -25,6 +26,7 @@ const ACTIVE = ['new','wait','make','ready'];
 /* ---------- Web app ---------- */
 function doGet(e) {
   ensureSetup_();
+  ensureMenuCols_();
   const s = getSettings_();
   const isTable = e && e.parameter && e.parameter.t;
   return HtmlService.createHtmlOutputFromFile(isTable ? 'Order' : 'Index')
@@ -58,7 +60,7 @@ function ensureSetup_(force) {
       ['อื่นๆ','โกโก้',60,true,true,''],['อื่นๆ','นมสดคาราเมล',55,true,true,''],['อื่นๆ','น้ำผึ้งมะนาวโซดา',60,true,false,''],
       ['เบเกอรี่','ครัวซองต์เนยสด',65,false,false,12],['เบเกอรี่','บานอฟฟี่',85,false,false,6],
       ['เบเกอรี่','บราวนี่',55,false,false,10],['เบเกอรี่','ขนมปังกล้วยหอม',50,false,false,8],
-    ].map((r, i) => ['m' + (i + 1), r[0], r[1], r[2], r[3], r[4], r[5], true]);
+    ].map((r, i) => ['m' + (i + 1), r[0], r[1], r[2], r[3], r[4], r[5], true, '', '']);
     sh.getRange(2, 1, seed.length, MENU_COLS.length).setValues(seed);
     sh.setFrozenRows(1);
   }
@@ -69,6 +71,14 @@ function ensureSetup_(force) {
     sh.getRange('A:H').setNumberFormat('@');
     sh.setFrozenRows(1);
   }
+}
+
+// ชีต Menu ที่สร้างก่อนมีรูปและคำอธิบาย: เติมหัวคอลัมน์ desc / img ให้
+function ensureMenuCols_() {
+  const sh = sheet_('Menu');
+  if (!sh) return;
+  const h = sh.getRange(1, 1, 1, MENU_COLS.length).getValues()[0];
+  if (h[8] !== 'desc' || h[9] !== 'img') sh.getRange(1, 9, 1, 2).setValues([['desc', 'img']]).setFontWeight('bold');
 }
 
 /* ---------- Helpers ---------- */
@@ -106,6 +116,7 @@ function getMenu_() {
       milk: r[5] === true || String(r[5]).toUpperCase() === 'TRUE',
       stock: r[6] === '' || r[6] === null ? null : Number(r[6]),
       active: !(r[7] === false || String(r[7]).toUpperCase() === 'FALSE'),
+      desc: String(r[8] || ''), img: String(r[9] || ''),
       _row: i + 2,
     }));
 }
@@ -312,9 +323,25 @@ function staffSaveMenuItem(pin, item) {
   const sh = sheet_('Menu');
   const menu = getMenu_();
   const ex = item.id ? menu.find(m => m.id === item.id) : null;
-  const row = [ex ? ex.id : 'm' + Date.now().toString(36), String(item.cat || ''), name, price, !!item.drink, !!item.milk, stock, item.active !== false];
+  const img = String(item.img || '').trim();
+  if (img && !/^https:\/\//.test(img)) throw new Error('ลิงก์รูปต้องขึ้นต้นด้วย https://');
+  const row = [ex ? ex.id : 'm' + Date.now().toString(36), String(item.cat || ''), name, price, !!item.drink, !!item.milk, stock, item.active !== false,
+               String(item.desc || '').trim().slice(0, 300), img];
   if (ex) sh.getRange(ex._row, 1, 1, MENU_COLS.length).setValues([row]); else sh.appendRow(row);
   return cleanMenu_(getMenu_());
+}
+// อัปโหลดรูปเมนูไปเก็บใน Google Drive (โฟลเดอร์ "Cafe POS รูปเมนู") แล้วคืนลิงก์รูป
+function staffUploadImage(pin, dataUrl, name) {
+  checkPin_(pin);
+  const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!m) throw new Error('ไฟล์รูปไม่ถูกต้อง');
+  const bytes = Utilities.base64Decode(m[2]);
+  if (bytes.length > 3 * 1024 * 1024) throw new Error('รูปใหญ่เกิน 3 MB');
+  const it = DriveApp.getFoldersByName(IMG_FOLDER);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(IMG_FOLDER);
+  const file = folder.createFile(Utilities.newBlob(bytes, m[1], String(name || 'menu').slice(0, 60)));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return 'https://lh3.googleusercontent.com/d/' + file.getId() + '=w800';
 }
 function staffDeleteMenuItem(pin, id) {
   checkPin_(pin);
@@ -353,7 +380,7 @@ function publicMenu() {
   return {
     shop: s.shop, addr: s.addr, cats: s.cats, promptpay: s.promptpay, vatMode: s.vatMode, vatRate: s.vatRate,
     opt: OPT, shot: SHOT_PRICE,
-    menu: getMenu_().filter(m => m.active).map(m => ({ id: m.id, cat: m.cat, name: m.name, price: m.price, drink: m.drink, milk: m.milk, soldout: m.stock !== null && m.stock <= 0, left: m.stock })),
+    menu: getMenu_().filter(m => m.active).map(m => ({ id: m.id, cat: m.cat, name: m.name, price: m.price, drink: m.drink, milk: m.milk, desc: m.desc, img: m.img, soldout: m.stock !== null && m.stock <= 0, left: m.stock })),
   };
 }
 function publicPlaceOrder(table, items, note) {

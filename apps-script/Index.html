@@ -61,6 +61,12 @@ main{overflow:auto;min-width:0;padding:18px max(16px,env(safe-area-inset-right,0
 .tile .nm{font-weight:600;line-height:1.3}
 .tile .pr{margin-top:auto;font-family:var(--f-mono);font-weight:600;color:var(--accent)}
 .tile .stk{position:absolute;top:10px;right:10px;font-size:11px;font-family:var(--f-mono);padding:1px 6px;border-radius:6px;background:var(--surface-2);color:var(--muted)}
+.tile .ph{margin:-12px -12px 2px;height:84px;border-radius:var(--r) var(--r) 0 0;background:var(--surface-2) center/cover no-repeat}
+.tile:has(.ph) .bean{display:none}
+.tile:has(.ph) .stk{top:62px}
+.imged{display:flex;gap:12px;align-items:center}
+.imged .pv{width:88px;height:88px;flex:none;border-radius:10px;border:1px solid var(--line);background:var(--surface-2) center/cover no-repeat;display:grid;place-items:center;font-size:11px;color:var(--muted);text-align:center}
+.imged .acts{display:grid;gap:6px;flex:1}
 .tile .stk.low{background:var(--crema-soft);color:var(--warn)}
 .tile[disabled]{opacity:.45;cursor:not-allowed}
 .bean{width:28px;height:6px;border-radius:3px;display:inline-block}
@@ -332,6 +338,7 @@ function rPos(){
   <div class="topbar"><h1>${esc(S.settings.shop)}</h1><input class="search" id="q" placeholder="ค้นหาเมนู" value="${esc(UI.q)}">${liveTag}</div>
   <div class="chips">${cats.map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${UI.cat===c}">${esc(c)}</button>`).join('')}</div>
   <div class="grid">${items.map(m=>{const out=m.stock!==null&&m.stock<=0;return`<button class="tile" data-add="${m.id}" ${out?'disabled':''}>
+    ${m.img?`<span class="ph" style="background-image:url('${esc(m.img)}')"></span>`:''}
     <span class="bean" style="background:${catColor(m.cat)}"></span>
     <span class="cat">${esc(m.cat)}</span><span class="nm">${esc(m.name)}</span>
     ${m.stock!==null?`<span class="stk ${m.stock<=3?'low':''}">${out?'หมด':'เหลือ '+m.stock}</span>`:''}
@@ -561,26 +568,40 @@ function rMenu(){
   $('#main').innerHTML=`<div class="topbar"><h1>จัดการเมนู & สต็อก</h1><button class="btn pri" data-edit="">+ เพิ่มเมนู</button></div>
   <p class="note" style="margin:-4px 0 12px">แก้ไขตรงชีต Menu ใน Google Sheet ได้เหมือนกัน</p>
   <div class="card" style="padding:4px 6px"><div class="tablewrap"><table><thead><tr><th>เมนู</th><th>หมวด</th><th class="r">ราคา</th><th>ตัวเลือก</th><th class="r">สต็อก</th><th>สถานะ</th><th></th></tr></thead><tbody>
-  ${S.menu.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td><span class="dot" style="background:${catColor(m.cat)}"></span> ${esc(m.cat)}</td><td class="r num">${fmt(m.price)}</td><td>${m.drink?'ร้อน/เย็น/ปั่น'+(m.milk?' · เลือกนม':''):'<span class="muted">—</span>'}</td>
+  ${S.menu.map(m=>`<tr><td><b>${esc(m.name)}</b>${m.img?' <span class="muted" title="มีรูป">🖼</span>':''}${m.desc?`<br><span class="muted" style="font-size:12px">${esc(m.desc.length>40?m.desc.slice(0,40)+'…':m.desc)}</span>`:''}</td><td><span class="dot" style="background:${catColor(m.cat)}"></span> ${esc(m.cat)}</td><td class="r num">${fmt(m.price)}</td><td>${m.drink?'ร้อน/เย็น/ปั่น'+(m.milk?' · เลือกนม':''):'<span class="muted">—</span>'}</td>
    <td class="r">${m.stock===null?'<span class="muted">ไม่นับ</span>':`<span class="inline" style="justify-content:flex-end"><button class="btn sm" data-stk="${m.id}" data-d="-1">−</button><span class="num" style="min-width:24px;text-align:center;color:${m.stock<=3?'var(--warn)':'inherit'}">${m.stock}</span><button class="btn sm" data-stk="${m.id}" data-d="1">+</button></span>`}</td>
    <td><span class="pill ${m.active?'ok':''}">${m.active?'ขายอยู่':'ซ่อน'}</span></td><td class="r"><button class="btn sm" data-edit="${m.id}">แก้ไข</button></td></tr>`).join('')}
   </tbody></table></div></div>`;
 }
+// ย่อรูปให้ด้านยาวไม่เกิน max px แล้วแปลงเป็น JPEG ก่อนอัปโหลด
+function shrinkImg(file,max){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=()=>rej(new Error('อ่านไฟล์ไม่ได้'));r.onload=()=>{const im=new Image();im.onerror=()=>rej(new Error('ไฟล์นี้ไม่ใช่รูป'));im.onload=()=>{
+  const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.82))};im.src=r.result};r.readAsDataURL(file)})}
 function editMenu(id){
-  const m=id?S.menu.find(x=>x.id===id):{id:'',cat:S.settings.cats[0],name:'',price:'',drink:true,milk:false,stock:null,active:true};
+  const m=id?S.menu.find(x=>x.id===id):{id:'',cat:S.settings.cats[0],name:'',price:'',drink:true,milk:false,stock:null,active:true,desc:'',img:''};
   modal(`<h3>${id?'แก้ไขเมนู':'เพิ่มเมนู'}</h3><div class="form">
    <label class="f"><span>ชื่อเมนู</span><input class="in" id="e-name" value="${esc(m.name)}"></label>
    <div class="sgrid"><label class="f"><span>หมวด</span><select class="in" id="e-cat">${S.settings.cats.map(c=>`<option ${c===m.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
    <label class="f"><span>ราคาเริ่มต้น (บาท)</span><input class="in num" id="e-price" type="number" min="0" value="${m.price}"></label></div>
+   <label class="f"><span>คำอธิบาย (ลูกค้าเห็นในหน้าสั่งจากโต๊ะ)</span><textarea class="in" id="e-desc" rows="2" maxlength="300" placeholder="เช่น เมล็ดคั่วกลาง หอมช็อกโกแลต">${esc(m.desc||'')}</textarea></label>
+   <div class="f"><span>รูปเมนู</span><div class="imged"><div class="pv" id="e-pv"></div><div class="acts">
+     <label class="btn sm" style="text-align:center">เลือกรูปจากเครื่อง<input type="file" id="e-file" accept="image/*" hidden></label>
+     <input class="in" id="e-img" placeholder="หรือวางลิงก์รูป https://…" value="${esc(m.img||'')}">
+     <button class="btn sm" type="button" id="e-noimg">ลบรูป</button></div></div></div>
    <label class="inline"><input type="checkbox" id="e-drink" ${m.drink?'checked':''}> เครื่องดื่ม (เลือก ร้อน/เย็น/ปั่น ขนาด ความหวาน)</label>
    <label class="inline"><input type="checkbox" id="e-milk" ${m.milk?'checked':''}> ให้เลือกชนิดนม</label>
    <label class="f"><span>สต็อก (เว้นว่าง = ไม่นับสต็อก)</span><input class="in num" id="e-stock" type="number" min="0" value="${m.stock??''}"></label>
    <label class="inline"><input type="checkbox" id="e-active" ${m.active?'checked':''}> เปิดขาย (แสดงในหน้า POS และหน้าสั่งจากโต๊ะ)</label></div>
    <div class="mfoot">${id?'<button class="btn danger" id="e-del" style="margin-right:auto">ลบเมนู</button>':''}<button class="btn" data-close>ยกเลิก</button><button class="btn pri" id="e-ok">บันทึก</button></div>`,root=>{
     const g=k=>root.querySelector('#e-'+k);
+    const pv=()=>{const u=g('img').value.trim();g('pv').style.backgroundImage=u?`url('${u.replace(/'/g,'%27')}')`:'';g('pv').textContent=u?'':'ยังไม่มีรูป'};pv();
+    g('img').oninput=pv;g('noimg').onclick=()=>{g('img').value='';pv()};
+    g('file').onchange=e=>{const f=e.target.files[0];if(!f)return;g('pv').textContent='กำลังอัปโหลด…';g('ok').disabled=true;
+      shrinkImg(f,800).then(d=>sapi('staffUploadImage',d,g('name').value||f.name)).then(u=>{g('img').value=u;pv();toast('อัปโหลดรูปแล้ว')})
+        .catch(e=>{pv();fail(e)}).finally(()=>{g('ok').disabled=false;e.target.value=''})};
     g('ok').onclick=()=>{
       const b=g('ok');b.disabled=true;
-      sapi('staffSaveMenuItem',{id:m.id,name:g('name').value,price:g('price').value===''?NaN:+g('price').value,cat:g('cat').value,drink:g('drink').checked,milk:g('milk').checked,stock:g('stock').value===''?null:+g('stock').value,active:g('active').checked})
+      sapi('staffSaveMenuItem',{id:m.id,name:g('name').value,price:g('price').value===''?NaN:+g('price').value,cat:g('cat').value,drink:g('drink').checked,milk:g('milk').checked,stock:g('stock').value===''?null:+g('stock').value,active:g('active').checked,desc:g('desc').value,img:g('img').value.trim()})
         .then(menu=>{S.menu=menu;closeModal();render();toast('บันทึกเมนูแล้ว')}).catch(e=>{b.disabled=false;fail(e)});
     };
     const d=g('del');if(d)d.onclick=()=>{if(!d.classList.contains('armed')){d.classList.add('armed');d.textContent='กดอีกครั้งเพื่อลบ';return}

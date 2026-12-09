@@ -51,6 +51,10 @@ section.cat h2{font-size:17px;margin:22px 0 8px;color:var(--muted);letter-spacin
 .item .pr{margin-left:auto;font-family:var(--f-mono);font-weight:600;white-space:nowrap}
 .item .plus{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:20px;line-height:1}
 .item[disabled]{opacity:.45}
+.item .th{flex:none;width:64px;height:64px;border-radius:10px;background:var(--surface-2) center/cover no-repeat;margin-left:-2px}
+.item .ds{font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item>div:not(.th){min-width:0}
+.hero{margin:-20px calc(-1*max(18px,env(safe-area-inset-right,0px))) 0;height:220px;background:var(--surface-2) center/cover no-repeat;border-radius:18px 18px 0 0}
 .item .cnt{background:var(--crema);color:#fff;border-radius:9px;font-size:12px;padding:0 7px;font-family:var(--f-mono)}
 
 .cartbar{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:linear-gradient(to top,var(--bg) 70%,transparent)}
@@ -160,7 +164,8 @@ function rMenu(){
   ${myIds.length?`<button class="myorders" data-mine>ออเดอร์ของฉัน (${myIds.length})<span>${unpaid.some(o=>o.status==='ready')?'พร้อมเสิร์ฟแล้ว →':'ดูสถานะ →'}</span></button>`:''}
   ${groups.map(([c,items])=>`<section class="cat" id="cat-${esc(c)}"><h2>${esc(c)}</h2>
    ${items.map(m=>{const n=cart.filter(x=>x.id===m.id).reduce((a,x)=>a+x.qty,0);return`<button class="item" data-add="${m.id}" ${m.soldout?'disabled':''}>
-    <div><div class="nm">${esc(m.name)} ${n?`<span class="cnt">${n}</span>`:''}</div><div class="sub">${m.soldout?'หมดแล้ว':m.drink?'ร้อน · เย็น · ปั่น':m.left!==null&&m.left<=3?'เหลือ '+m.left+' ชิ้น':''}</div></div>
+    ${m.img?`<span class="th" style="background-image:url('${esc(m.img)}')"></span>`:''}
+    <div><div class="nm">${esc(m.name)} ${n?`<span class="cnt">${n}</span>`:''}</div>${m.desc?`<div class="ds">${esc(m.desc)}</div>`:''}<div class="sub">${m.soldout?'หมดแล้ว':m.drink?'ร้อน · เย็น · ปั่น':m.left!==null&&m.left<=3?'เหลือ '+m.left+' ชิ้น':''}</div></div>
     <span class="pr">${baht(m.price)}</span>${m.soldout?'':'<span class="plus" aria-hidden="true">+</span>'}</button>`}).join('')}</section>`).join('')}
   </div>`;
 }
@@ -178,12 +183,16 @@ function close(){$('#modalRoot').innerHTML=''}
 
 function addItem(id){
   const m=M.menu.find(x=>x.id===id);if(!m||m.soldout)return;
-  if(!m.drink)return push(m,null);
+  const top=(m.img?`<div class="hero" style="background-image:url('${esc(m.img)}')"></div>`:'')+`<h3>${esc(m.name)}</h3>`+(m.desc?`<p class="note" style="font-size:14.5px">${esc(m.desc)}</p>`:'');
+  if(!m.drink){
+    if(!m.img&&!m.desc)return push(m,null);
+    return sheet(`${top}<button class="btn pri big" id="ok">ใส่ตะกร้า · ${baht(m.price)}</button>`,r=>{r.querySelector('#ok').onclick=()=>{push(m,null);close()}});
+  }
   const sel={temp:1,size:0,sweet:2,milk:0,shot:0},O=M.opt;
   const draw=()=>{
     const {unit}=priceLine(m,sel);
     const g=(k,l)=>`<div class="optg"><label>${l}</label><div class="seg">${O[k].map((o,i)=>`<button data-o="${k}" data-i="${i}" aria-pressed="${sel[k]===i}">${o[0]}${o[1]?` +${o[1]}`:''}</button>`).join('')}</div></div>`;
-    sheet(`<h3>${esc(m.name)}</h3>${g('temp','แบบ')}${g('size','ขนาด')}${g('sweet','ความหวาน')}${m.milk?g('milk','นม'):''}
+    sheet(`${top}${g('temp','แบบ')}${g('size','ขนาด')}${g('sweet','ความหวาน')}${m.milk?g('milk','นม'):''}
       <div class="optg"><label>เพิ่มเติม</label><div class="seg"><button data-o="shot" data-i="${sel.shot?0:1}" aria-pressed="${!!sel.shot}">เพิ่มช็อตกาแฟ +${M.shot}</button></div></div>
       <button class="btn pri big" id="ok">ใส่ตะกร้า · ${baht(unit)}</button>`,r=>{
       r.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{sel[b.dataset.o]=+b.dataset.i;draw()});

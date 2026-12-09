@@ -29,6 +29,9 @@
 - `Index.html` คือหน้า POS สำหรับพนักงาน ต้องเข้าด้วย PIN
 - `Order.html` คือหน้าสั่งของลูกค้า เปิดผ่านลิงก์ `?t=<เลขโต๊ะ>`
 
+ใช้งานจริง: https://script.google.com/macros/s/AKfycbwykIxRCIgMfzRHVnXSgdnNGY3wF3gm6RuFjJZVIG3AqtgyK5ZOth3YvO_b9HVyoUucFw/exec
+(ลูกค้าสั่งจากโต๊ะ: เติม `?t=<เลขโต๊ะ>` ท้ายลิงก์)
+
 ### ติดตั้ง
 
 1. สร้าง Google Sheet ใหม่ แล้วไปที่ ส่วนขยาย → Apps Script

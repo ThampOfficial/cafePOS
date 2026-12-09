@@ -393,12 +393,20 @@ function pushCart(m,sel){
 }
 
 /* ---------- payment ---------- */
-function payModal(title,total,onConfirm){
-  let pay='cash',rec='',busy=false;
+function payModal(title,totalFn,onConfirm){
+  let pay='cash',rec='',busy=false,phone='',mem=null,memMsg='',redeem=false,newName='',total=totalFn(false);
+  const loy=S.settings.loyalty==='on',ST=S.settings;
+  const memHtml=()=>!loy?'':`<div class="optg memb"><label>สมาชิกสะสมแต้ม (ไม่บังคับ)</label>
+    ${mem?`<div class="row" style="gap:8px"><span><b>${esc(mem.name||'สมาชิก')}</b> <span class="muted num">${esc(mem.phone)}</span><br><span class="muted" style="font-size:13px">มี ${mem.points} แต้ม · บิลนี้ได้ +${Math.floor(total/ST.ptEvery)} แต้ม</span></span><button class="btn sm" id="m-clear">เปลี่ยน</button></div>
+      ${mem.points>=ST.ptRedeem?`<label class="inline"><input type="checkbox" id="m-redeem" ${redeem?'checked':''}> ใช้ ${ST.ptRedeem} แต้ม ลด ${baht(ST.ptValue)}</label>`:`<span class="muted" style="font-size:13px">สะสมครบ ${ST.ptRedeem} แต้ม แลกส่วนลด ${baht(ST.ptValue)}</span>`}`
+    :`<div class="inline"><input class="in num" id="m-phone" inputmode="tel" placeholder="เบอร์โทรลูกค้า" value="${esc(phone)}" style="flex:1"><button class="btn sm" id="m-find">ค้นหา</button></div>
+      ${memMsg?`<div class="inline"><input class="in" id="m-name" placeholder="ชื่อลูกค้า" value="${esc(newName)}" style="flex:1"><button class="btn sm pri" id="m-new">สมัครสมาชิก</button></div><span class="muted" style="font-size:13px">${esc(memMsg)}</span>`:''}`}</div>`;
   const draw=()=>{
+    total=totalFn(redeem);
     const ch=(+rec||0)-total;
     const quick=[...new Set([total,Math.ceil(total/20)*20,Math.ceil(total/100)*100,Math.ceil(total/500)*500,1000])].filter(v=>v>=total).slice(0,5);
     modal(`<h3>${esc(title)} <span class="num" style="float:right">${baht(total)}</span></h3>
+      ${memHtml()}
       <div class="seg" style="width:100%">${Object.entries(PAY).map(([k,l])=>`<button data-pm="${k}" aria-pressed="${pay===k}" style="flex:1">${l}</button>`).join('')}</div>
       ${pay==='cash'?`<div class="optg"><label>รับเงินมา</label><input class="in num" id="rec" type="number" inputmode="decimal" value="${rec}" placeholder="${total}" style="font-size:20px"><div class="inline" style="flex-wrap:wrap">${quick.map(v=>`<button class="btn sm num" data-qk="${v}">${fmt(v)}</button>`).join('')}</div></div>
         <div class="row total"><span>เงินทอน</span><span class="num" id="chg" style="color:${ch<0?'var(--bad)':'var(--ok)'}">${rec===''?'—':baht(Math.max(ch,0))}</span></div>`:''}
@@ -406,6 +414,14 @@ function payModal(title,total,onConfirm){
       ${pay==='card'||pay==='transfer'?`<p class="note">${pay==='card'?'รูดบัตรที่เครื่อง EDC แล้วกดยืนยันเมื่อสลิปออก':'ตรวจสลิปโอนเงินให้ยอดตรงก่อนกดยืนยัน'}</p>`:''}
       <div class="mfoot"><button class="btn" data-close>กลับ</button><button class="btn pri" id="confirm">ยืนยันรับเงิน</button></div>`,root=>{
       root.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{pay=b.dataset.pm;draw()});
+      const q=k=>root.querySelector('#m-'+k);
+      if(q('find')){const go=()=>{phone=q('phone').value.replace(/\D/g,'');if(phone.length<9){toast('ใส่เบอร์โทรให้ครบ');return}q('find').disabled=true;
+        sapi('staffMember',phone).then(m=>{if(m){mem=m;memMsg=''}else memMsg='ยังไม่เป็นสมาชิก ใส่ชื่อแล้วกดสมัครได้เลย';draw()}).catch(e=>{fail(e);draw()})};
+        q('find').onclick=go;q('phone').onkeydown=e=>{if(e.key==='Enter')go()};}
+      if(q('name'))q('name').oninput=e=>newName=e.target.value;
+      if(q('new'))q('new').onclick=()=>{q('new').disabled=true;sapi('staffSaveMember',{phone,name:newName}).then(m=>{mem=m;memMsg='';toast('สมัครสมาชิกแล้ว');draw()}).catch(e=>{fail(e);draw()})};
+      if(q('clear'))q('clear').onclick=()=>{mem=null;redeem=false;phone='';draw()};
+      if(q('redeem'))q('redeem').onchange=e=>{redeem=e.target.checked;rec='';draw()};
       root.querySelectorAll('[data-qk]').forEach(b=>b.onclick=()=>{rec=b.dataset.qk;draw()});
       const ri=root.querySelector('#rec');
       if(ri)ri.oninput=()=>{rec=ri.value;const c=(+rec||0)-total;const el=$('#chg');el.textContent=rec===''?'—':baht(Math.max(c,0));el.style.color=c<0?'var(--bad)':'var(--ok)'};
@@ -415,15 +431,16 @@ function payModal(title,total,onConfirm){
         if(busy)return;
         if(pay==='cash'&&rec!==''&&+rec<total){toast('รับเงินน้อยกว่ายอดสุทธิ');return}
         busy=true;cf.disabled=true;cf.textContent='กำลังบันทึก…';
-        onConfirm(pay,pay==='cash'?(rec===''?total:+rec):null).catch(e=>{busy=false;cf.disabled=false;cf.textContent='ยืนยันรับเงิน';fail(e)});
+        onConfirm(pay,pay==='cash'?(rec===''?total:+rec):null,mem?mem.phone:'',redeem).catch(e=>{busy=false;cf.disabled=false;cf.textContent='ยืนยันรับเงิน';fail(e)});
       };
     });
   };draw();
 }
 function checkout(){
   const c=calc(UI.cart,UI.disc,S.settings);
-  payModal('ชำระเงิน',c.total,(pay,received)=>sapi('staffCreateOrder',{
-    items:UI.cart.map(x=>({id:x.id,qty:x.qty,sel:x.sel})),disc:{type:UI.disc.type,v:+UI.disc.v||0},note:UI.note.trim(),pay,received
+  const tf=rd=>{if(!rd)return c.total;return calc(UI.cart,{type:'amt',v:c.disc+S.settings.ptValue},S.settings).total};
+  payModal('ชำระเงิน',tf,(pay,received,member,redeem)=>sapi('staffCreateOrder',{
+    items:UI.cart.map(x=>({id:x.id,qty:x.qty,sel:x.sel})),disc:{type:UI.disc.type,v:+UI.disc.v||0},note:UI.note.trim(),pay,received,member,redeem
   }).then(o=>{
     upsert(o);
     o.items.forEach(it=>{const m=S.menu.find(x=>x.id===it.id);if(m&&m.stock!==null)m.stock=Math.max(0,m.stock-it.qty)});
@@ -431,7 +448,8 @@ function checkout(){
   }));
 }
 function collect(o){
-  payModal('เก็บเงิน'+(o.table?' โต๊ะ '+o.table:'')+' #'+pad3(o.no),o.total,(pay,received)=>sapi('staffPay',o.id,pay,received).then(o2=>{upsert(o2);render();showReceipt(o2,true)}));
+  const tf=rd=>rd?calc(o.items,{type:'amt',v:(o.disc||0)+S.settings.ptValue},S.settings).total:o.total;
+  payModal('เก็บเงิน'+(o.table?' โต๊ะ '+o.table:'')+' #'+pad3(o.no),tf,(pay,received,member,redeem)=>sapi('staffPay',o.id,pay,received,member,redeem).then(o2=>{upsert(o2);render();showReceipt(o2,true)}));
 }
 
 function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
@@ -473,6 +491,7 @@ function showReceipt(o,fresh){
    <div class="rr"><b>สุทธิ</b><b>${fmt(o.total)}</b></div>
    <div class="rr"><span>ชำระ</span><span>${o.paid?PAY[o.pay]:'ยังไม่ชำระ'}</span></div>
    ${o.pay==='cash'?`<div class="rr"><span>รับเงิน / ทอน</span><span>${fmt(o.received)} / ${fmt(o.change)}</span></div>`:''}
+   ${o.member?`<div class="rr"><span>สมาชิก ${esc(o.member.slice(0,3)+'xxx'+o.member.slice(-4))}</span><span>${o.ptsUsed?'ใช้ '+o.ptsUsed+' · ':''}ได้ +${o.ptsEarned} แต้ม</span></div>`:''}
    <hr><div class="c">${esc(s.footer)}</div></div>
   <div class="mfoot"><button class="btn" id="cp">คัดลอกใบเสร็จ</button>${!fresh&&o.status!=='void'?'<button class="btn danger" id="vd">ยกเลิกบิล</button>':''}${!o.paid&&o.status!=='void'?'<button class="btn warm" id="col">เก็บเงิน</button>':''}<button class="btn pri" data-close>${fresh?'เรียบร้อย':'ปิด'}</button></div>`,root=>{
     root.querySelector('#cp').onclick=()=>copy(receiptText(o));
@@ -538,7 +557,8 @@ function barSvg(vals,labels,h=190){
   return`<div class="tablewrap"><svg class="chart" viewBox="0 0 ${W} ${h}" style="width:100%;min-width:420px;height:auto">${g}${bars}</svg></div>`;
 }
 function rReport(){
-  const head=`<div class="topbar"><h1>รายงานยอดขาย</h1><span class="seg"><button data-rg="1" aria-pressed="${UI.range===1}">วันนี้</button><button data-rg="7" aria-pressed="${UI.range===7}">7 วัน</button><button data-rg="30" aria-pressed="${UI.range===30}">30 วัน</button></span></div>`;
+  const head=`<div class="topbar"><h1>รายงานยอดขาย</h1><span class="seg"><button data-rg="1" aria-pressed="${UI.range===1}">วันนี้</button><button data-rg="7" aria-pressed="${UI.range===7}">7 วัน</button><button data-rg="30" aria-pressed="${UI.range===30}">30 วัน</button></span><button class="btn" id="closeDay">ปิดยอดวันนี้</button></div>`;
+  setTimeout(()=>{const b=$('#closeDay');if(b)b.onclick=()=>closeDay(null)});
   const r=UI.report;
   if(!r||r.days!==UI.range){
     $('#main').innerHTML=head+'<div class="empty">กำลังคำนวณจาก Google Sheet…</div>';
@@ -561,6 +581,30 @@ function rReport(){
    ${r.disc?`<p class="note" style="margin-bottom:0">ให้ส่วนลดรวม ${baht(r.disc)}</p>`:''}</div></div>
   <div class="two"><div class="card"><h2>เมนูขายดี</h2><div class="tablewrap"><table><thead><tr><th>#</th><th>เมนู</th><th class="r">จำนวน</th><th class="r">ยอดขาย</th></tr></thead><tbody>${r.top.map((t,i)=>`<tr><td class="num muted">${i+1}</td><td>${esc(t.name)}</td><td class="r num">${t.q}</td><td class="r num">${fmt(t.v)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">ยังไม่มียอดขาย</td></tr>'}</tbody></table></div></div>
    <div class="card"><h2>สต็อกใกล้หมด</h2>${low.length?`<table><tbody>${low.map(m=>`<tr><td>${esc(m.name)}</td><td class="r"><span class="pill ${m.stock<=0?'bad':'warn'} num">${m.stock<=0?'หมด':'เหลือ '+m.stock}</span></td></tr>`).join('')}</tbody></table>`:'<p class="muted">สต็อกพอทุกรายการ</p>'}</div></div>`;
+}
+
+/* ---------- ปิดยอดรายวัน ---------- */
+function closeDay(date){
+  modal('<h3>ปิดยอด</h3><div class="empty">กำลังรวมยอดจาก Google Sheet…</div>');
+  sapi('staffCloseInfo',date).then(d=>{
+    const r=d.summary,last=d.closes[d.closes.length-1];date=r.date;
+    const line=(l,v,b)=>`<div class="row"${b?' style="font-weight:600"':''}><span${b?'':' class="muted"'}>${l}</span><span class="num">${v}</span></div>`;
+    modal(`<h3>ปิดยอด ${esc(date)}</h3>
+      ${line('จำนวนบิลที่ชำระแล้ว',r.bills)}${line('ยอดขายสุทธิ',baht(r.total),1)}
+      ${Object.keys(PAY).map(k=>line(PAY[k],baht(r[k]))).join('')}
+      ${r.unpaid?`<p class="note" style="color:var(--warn)">ยังมีบิลค้างชำระ ${r.unpaid} บิล ไม่นับในยอดนี้</p>`:''}${r.voids?line('บิลยกเลิก',r.voids):''}
+      <label class="f"><span>เงินสดที่นับได้ในลิ้นชัก (ไม่รวมเงินทอนตั้งต้น)</span><input class="in num" id="cd-count" type="number" inputmode="decimal" placeholder="${r.cash}" style="font-size:20px"></label>
+      <div class="row" style="font-weight:600"><span>ส่วนต่าง</span><span class="num" id="cd-diff">—</span></div>
+      <label class="f"><span>หมายเหตุ</span><input class="in" id="cd-note" maxlength="200"></label>
+      ${last?`<p class="note">ปิดยอดวันนี้ไปแล้ว ${d.closes.length} ครั้ง ล่าสุดนับได้ ${baht(last.counted)} (ส่วนต่าง ${fmt(last.diff)}) บันทึกใหม่จะเพิ่มอีกแถวในชีต Closes</p>`:''}
+      <div class="mfoot"><button class="btn" data-close>ปิด</button><button class="btn pri" id="cd-ok">บันทึกปิดยอด</button></div>`,root=>{
+      const ci=root.querySelector('#cd-count'),df=root.querySelector('#cd-diff');
+      ci.oninput=()=>{if(ci.value===''){df.textContent='—';df.style.color='';return}const x=Math.round((+ci.value-r.cash)*100)/100;df.textContent=(x>0?'+':'')+fmt(x);df.style.color=x===0?'var(--ok)':'var(--bad)'};
+      const ok=root.querySelector('#cd-ok');ok.onclick=()=>{
+        const v=ci.value===''?r.cash:+ci.value;ok.disabled=true;
+        sapi('staffCloseDay',date,v,root.querySelector('#cd-note').value).then(()=>{closeModal();toast('บันทึกปิดยอดแล้ว (ชีต Closes)')}).catch(e=>{ok.disabled=false;fail(e)})};
+    });
+  }).catch(e=>{closeModal();fail(e)});
 }
 
 /* ---------- menu ---------- */
@@ -629,13 +673,23 @@ function rSet(){
     <div class="f"><span>VAT</span><span class="seg"><button data-vm="none" aria-pressed="${s.vatMode==='none'}">ไม่คิด</button><button data-vm="incl" aria-pressed="${s.vatMode==='incl'}">รวมในราคา</button><button data-vm="excl" aria-pressed="${s.vatMode==='excl'}">บวกเพิ่ม</button></span></div>
     <label class="f"><span>อัตรา VAT (%)</span><input class="in num" id="s-vatRate" type="number" value="${s.vatRate}" style="width:100px"></label>
     <label class="f"><span>พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตร ปชช. 13 หลัก)</span><input class="in num" id="s-promptpay" value="${esc(s.promptpay)}" inputmode="numeric"></label></div>
+   <div class="card form"><h2>สะสมแต้ม</h2>
+    <div class="f"><span>ระบบสะสมแต้ม</span><span class="seg"><button data-ly="on" aria-pressed="${s.loyalty==='on'}">เปิด</button><button data-ly="off" aria-pressed="${s.loyalty!=='on'}">ปิด</button></span></div>
+    <div class="sgrid"><label class="f"><span>ทุกกี่บาทได้ 1 แต้ม</span><input class="in num" id="s-ptEvery" type="number" min="1" value="${s.ptEvery}"></label>
+    <label class="f"><span>ใช้กี่แต้มแลก</span><input class="in num" id="s-ptRedeem" type="number" min="1" value="${s.ptRedeem}"></label>
+    <label class="f"><span>ได้ส่วนลด (บาท)</span><input class="in num" id="s-ptValue" type="number" min="0" value="${s.ptValue}"></label></div>
+    <p class="note" style="margin:0">ใส่เบอร์ลูกค้าตอนเก็บเงิน รายชื่อสมาชิกอยู่ในชีต Members</p></div>
+   <div class="card form"><h2>จอครัว / บาริสต้า</h2>
+    <div class="f"><span>เปิดลิงก์นี้บนแท็บเล็ตหรือจออีกเครื่อง แล้วใส่ PIN เดียวกัน</span><div class="urlbox">${esc((S.appUrl||'')+'?view=kds')}</div></div>
+    <p class="note" style="margin:0">แสดงเฉพาะออเดอร์ที่ต้องทำ ตัวใหญ่ กดเริ่มทำ / เสร็จ / เสิร์ฟแล้ว ได้จากจอนั้นเลย มีเสียงเตือนเมื่อมีออเดอร์ใหม่</p></div>
    <div class="card form"><h2>ความปลอดภัย</h2>
     <label class="f"><span>เปลี่ยน PIN พนักงาน (ตัวเลข 4-8 หลัก, เว้นว่าง = ไม่เปลี่ยน)</span><input class="in num" id="s-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label>
     <button class="btn" id="logout">ออกจากระบบเครื่องนี้</button></div>
   </div>
   <div class="noprint" style="margin:14px 0;display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="s-save">บันทึกการตั้งค่า</button><button class="btn" id="printQr">พิมพ์ QR โต๊ะ</button></div>
   <div class="card"><h2 class="noprint">QR ประจำโต๊ะ</h2><p class="note noprint" style="margin-top:0">พิมพ์แล้วตัดแปะโต๊ะ หรือกดค้างที่ QR เพื่อบันทึกรูป</p><div class="qrsheet" id="qrsheet"></div></div></div>`;
-  let vm=s.vatMode,to=s.tableOrdering;
+  let vm=s.vatMode,to=s.tableOrdering,ly=s.loyalty;
+  document.querySelectorAll('[data-ly]').forEach(b=>b.onclick=()=>{ly=b.dataset.ly;document.querySelectorAll('[data-ly]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   document.querySelectorAll('[data-vm]').forEach(b=>b.onclick=()=>{vm=b.dataset.vm;document.querySelectorAll('[data-vm]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   document.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{to=b.dataset.to;document.querySelectorAll('[data-to]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   drawTableQrs();
@@ -645,7 +699,7 @@ function rSet(){
   $('#s-save').onclick=()=>{
     const b=$('#s-save');b.disabled=true;
     const ns={shop:$('#s-shop').value.trim(),addr:$('#s-addr').value.trim(),footer:$('#s-footer').value.trim(),promptpay:$('#s-promptpay').value.trim(),
-      vatRate:+$('#s-vatRate').value||0,vatMode:vm,tableOrdering:to,tables:+$('#s-tables').value||1,cats:$('#s-cats').value.split(',').map(x=>x.trim()).filter(Boolean)};
+      vatRate:+$('#s-vatRate').value||0,vatMode:vm,tableOrdering:to,tables:+$('#s-tables').value||1,loyalty:ly,ptEvery:+$('#s-ptEvery').value||50,ptRedeem:+$('#s-ptRedeem').value||10,ptValue:+$('#s-ptValue').value||0,cats:$('#s-cats').value.split(',').map(x=>x.trim()).filter(Boolean)};
     const np=$('#s-pin').value.trim();if(np)ns.pin=np;
     sapi('staffSaveSettings',ns).then(d=>{S.settings=d.settings;S.url=d.url;if(np){PIN=np;lsSet('-pin',np)}render();toast('บันทึกแล้ว')}).catch(e=>{b.disabled=false;fail(e)});
   };

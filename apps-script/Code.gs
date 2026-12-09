@@ -6,7 +6,9 @@
  */
 
 const TZ = 'Asia/Bangkok';
-const ORD_COLS = ['id','date','no','ts','source','table','note','items','sub','disc','vat','total','pay','paid','received','change','status'];
+const ORD_COLS = ['id','date','no','ts','source','table','note','items','sub','disc','vat','total','pay','paid','received','change','status','member','ptsUsed','ptsEarned'];
+const MEM_COLS = ['phone','name','points','spent','visits','joined','last'];
+const CLOSE_COLS = ['date','closedAt','bills','total','cash','qr','card','transfer','counted','diff','unpaid','voids','note'];
 const MENU_COLS = ['id','cat','name','price','drink','milk','stock','active','desc','img'];
 const IMG_FOLDER = 'Cafe POS รูปเมนู';
 const OPT = {
@@ -19,7 +21,8 @@ const SHOT_PRICE = 15;
 const DEFAULT_SETTINGS = {
   shop: 'ร้านกาแฟของฉัน', addr: '', footer: 'ขอบคุณที่แวะมานะคะ',
   vatMode: 'none', vatRate: 7, promptpay: '', cats: 'กาแฟ,ชา,อื่นๆ,เบเกอรี่',
-  tableOrdering: 'on', tables: 10, pin: '1234', webUrl: ''
+  tableOrdering: 'on', tables: 10, pin: '1234', webUrl: '',
+  loyalty: 'on', ptEvery: 50, ptRedeem: 10, ptValue: 50
 };
 const ACTIVE = ['new','wait','make','ready'];
 
@@ -29,8 +32,9 @@ function doGet(e) {
   ensureMenuCols_();
   const s = getSettings_();
   const isTable = e && e.parameter && e.parameter.t;
-  return HtmlService.createHtmlOutputFromFile(isTable ? 'Order' : 'Index')
-    .setTitle(isTable ? s.shop + ' · สั่งจากโต๊ะ' : s.shop + ' · POS')
+  const isKds = !isTable && e && e.parameter && e.parameter.view === 'kds';
+  return HtmlService.createHtmlOutputFromFile(isTable ? 'Order' : isKds ? 'Kitchen' : 'Index')
+    .setTitle(isTable ? s.shop + ' · สั่งจากโต๊ะ' : isKds ? s.shop + ' · จอครัว' : s.shop + ' · POS')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
 
@@ -79,6 +83,22 @@ function ensureMenuCols_() {
   if (!sh) return;
   const h = sh.getRange(1, 1, 1, MENU_COLS.length).getValues()[0];
   if (h[8] !== 'desc' || h[9] !== 'img') sh.getRange(1, 9, 1, 2).setValues([['desc', 'img']]).setFontWeight('bold');
+  const osh = sheet_('Orders');
+  if (osh && osh.getRange(1, 18).getValue() !== 'member') {
+    osh.getRange(1, 18, 1, 3).setValues([['member', 'ptsUsed', 'ptsEarned']]).setFontWeight('bold');
+    osh.getRange('R:R').setNumberFormat('@');
+  }
+}
+function ensureSheet_(name, cols, textCols) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
+    (textCols || []).forEach(c => sh.getRange(c + ':' + c).setNumberFormat('@'));
+    sh.setFrozenRows(1);
+  }
+  return sh;
 }
 
 /* ---------- Helpers ---------- */
@@ -96,6 +116,9 @@ function getSettings_() {
   s.cats = String(s.cats || '').split(',').map(x => x.trim()).filter(Boolean);
   s.pin = String(s.pin);
   s.promptpay = String(s.promptpay || '');
+  s.ptEvery = Math.max(1, Number(s.ptEvery) || 50);
+  s.ptRedeem = Math.max(1, Math.floor(Number(s.ptRedeem) || 10));
+  s.ptValue = Math.max(0, Number(s.ptValue) || 0);
   return s;
 }
 function publicSettings_(s) {
@@ -127,13 +150,17 @@ function rowToOrder_(r) {
   ORD_COLS.forEach((k, i) => o[k] = r[i]);
   o.no = Number(o.no); o.ts = Number(o.ts);
   ['sub','disc','vat','total','received','change'].forEach(k => o[k] = o[k] === '' ? null : Number(o[k]));
+  o.member = o.member === undefined || o.member === null ? '' : String(o.member);
+  o.ptsUsed = Number(o.ptsUsed) || 0; o.ptsEarned = Number(o.ptsEarned) || 0;
   o.paid = o.paid === true || String(o.paid).toUpperCase() === 'TRUE';
   try { o.items = JSON.parse(o.items || '[]'); } catch (e) { o.items = []; }
   o.date = String(o.date);
   return o;
 }
 function orderToRow_(o) {
-  return ORD_COLS.map(k => k === 'items' ? JSON.stringify(o.items) : (o[k] === null || o[k] === undefined ? '' : o[k]));
+  return ORD_COLS.map(k => k === 'items' ? JSON.stringify(o.items)
+    : k === 'member' ? (o.member ? "'" + o.member : '')
+    : (o[k] === null || o[k] === undefined ? '' : o[k]));
 }
 function findRow_(id) {
   const sh = sheet_('Orders');
@@ -197,11 +224,6 @@ function createOrder_(source, p) {
       const m = byId[id];
       if (m.stock !== null && need[id] > m.stock) throw new Error(m.name + ' เหลือแค่ ' + m.stock);
     });
-    const msh = sheet_('Menu');
-    Object.keys(need).forEach(id => {
-      const m = byId[id];
-      if (m.stock !== null) msh.getRange(m._row, 7).setValue(m.stock - need[id]);
-    });
     const c = calc_(lines, source === 'pos' ? p.disc : null, s);
     const ts = Date.now(), date = dk_(ts);
     const props = PropertiesService.getScriptProperties();
@@ -215,11 +237,102 @@ function createOrder_(source, p) {
       pay: '', paid: false, received: null, change: null,
       status: source === 'table' ? 'new' : 'wait',
     };
-    if (source === 'pos') applyPay_(o, p.pay, p.received);
+    if (source === 'pos') finishPay_(o, s, p.pay, p.received, p.member, p.redeem);
+    // ตัดสต็อกหลังเก็บเงินผ่านแล้ว ถ้าเก็บเงินไม่ผ่านสต็อกจะไม่ถูกตัด
+    const msh = sheet_('Menu');
+    Object.keys(need).forEach(id => {
+      const m = byId[id];
+      if (m.stock !== null) msh.getRange(m._row, 7).setValue(m.stock - need[id]);
+    });
     sheet_('Orders').appendRow(orderToRow_(o));
     return o;
   } finally { lock.releaseLock(); }
 }
+/* ---------- สะสมแต้ม ---------- */
+function cleanPhone_(p) { return String(p || '').replace(/\D/g, '').slice(0, 15); }
+function memberRow_(phone) {
+  const sh = ensureSheet_('Members', MEM_COLS, ['A']);
+  if (sh.getLastRow() < 2) return null;
+  const cell = sh.getRange('A2:A').createTextFinder(phone).matchEntireCell(true).findNext();
+  if (!cell) return null;
+  const r = sh.getRange(cell.getRow(), 1, 1, MEM_COLS.length).getValues()[0];
+  return { row: cell.getRow(), phone: String(r[0]), name: String(r[1]), points: Number(r[2]) || 0, spent: Number(r[3]) || 0,
+           visits: Number(r[4]) || 0, joined: String(r[5]), last: String(r[6]) };
+}
+function memberOut_(m) { if (!m) return null; const o = Object.assign({}, m); delete o.row; return o; }
+function writeMember_(m) {
+  const sh = ensureSheet_('Members', MEM_COLS, ['A']);
+  const row = ["'" + m.phone, m.name, m.points, r2_(m.spent), m.visits, m.joined, m.last];
+  if (m.row) sh.getRange(m.row, 1, 1, MEM_COLS.length).setValues([row]); else sh.appendRow(row);
+}
+// ใช้แต้มเป็นส่วนลด แล้วบวกแต้มจากยอดที่จ่ายจริง เรียกเฉพาะตอนเก็บเงิน
+function finishPay_(o, s, pay, received, member, redeem) {
+  const phone = cleanPhone_(member);
+  let m = null;
+  if (phone && s.loyalty === 'on') {
+    m = memberRow_(phone);
+    if (!m) throw new Error('ไม่พบสมาชิกเบอร์นี้');
+    if (redeem) {
+      if (m.points < s.ptRedeem) throw new Error('แต้มไม่พอ (มี ' + m.points + ' ต้องใช้ ' + s.ptRedeem + ')');
+      const c = calc_(o.items, { type: 'amt', v: (o.disc || 0) + s.ptValue }, s);
+      o.sub = c.sub; o.disc = c.disc; o.vat = c.vat; o.total = c.total; o.ptsUsed = s.ptRedeem;
+    }
+  }
+  applyPay_(o, pay, received);
+  if (m) {
+    o.member = phone;
+    o.ptsEarned = Math.floor(o.total / s.ptEvery);
+    m.points = m.points - (o.ptsUsed || 0) + o.ptsEarned;
+    m.spent += o.total; m.visits += 1; m.last = dk_(Date.now());
+    writeMember_(m);
+  }
+}
+function staffMember(pin, phone) {
+  checkPin_(pin);
+  return memberOut_(memberRow_(cleanPhone_(phone)));
+}
+function staffSaveMember(pin, p) {
+  checkPin_(pin);
+  const phone = cleanPhone_(p.phone);
+  if (phone.length < 9) throw new Error('เบอร์โทรไม่ถูกต้อง');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const m = memberRow_(phone) || { phone: phone, name: '', points: 0, spent: 0, visits: 0, joined: dk_(Date.now()), last: '' };
+    m.name = String(p.name || m.name || '').trim().slice(0, 60);
+    writeMember_(m);
+    return memberOut_(memberRow_(phone));
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- ปิดยอดรายวัน ---------- */
+function daySummary_(date) {
+  const all = readOrders_().filter(o => o.date === date);
+  const paid = all.filter(o => o.status !== 'void' && o.paid);
+  const r = { date: date, bills: paid.length, total: 0, cash: 0, qr: 0, card: 0, transfer: 0,
+              unpaid: all.filter(o => o.status !== 'void' && !o.paid).length, voids: all.filter(o => o.status === 'void').length };
+  paid.forEach(o => { r.total += o.total; if (r[o.pay] !== undefined) r[o.pay] += o.total; });
+  ['total','cash','qr','card','transfer'].forEach(k => r[k] = r2_(r[k]));
+  return r;
+}
+function staffCloseInfo(pin, date) {
+  checkPin_(pin);
+  date = String(date || dk_(Date.now()));
+  const sh = ensureSheet_('Closes', CLOSE_COLS, ['A']);
+  const prev = sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, CLOSE_COLS.length).getValues()
+    .filter(r => String(r[0]) === date).map(r => { const o = {}; CLOSE_COLS.forEach((k, i) => o[k] = r[i] instanceof Date ? r[i].getTime() : r[i]); return o; });
+  return { summary: daySummary_(date), closes: prev };
+}
+function staffCloseDay(pin, date, counted, note) {
+  checkPin_(pin);
+  date = String(date || dk_(Date.now()));
+  const c = Number(counted);
+  if (!(c >= 0)) throw new Error('ใส่ยอดเงินสดที่นับได้');
+  const r = daySummary_(date);
+  const row = ["'" + date, Date.now(), r.bills, r.total, r.cash, r.qr, r.card, r.transfer, r2_(c), r2_(c - r.cash), r.unpaid, r.voids, String(note || '').slice(0, 200)];
+  ensureSheet_('Closes', CLOSE_COLS, ['A']).appendRow(row);
+  return staffCloseInfo(pin, date);
+}
+
 function applyPay_(o, pay, received) {
   if (['cash','qr','card','transfer'].indexOf(pay) < 0) throw new Error('ช่องทางชำระไม่ถูกต้อง');
   o.pay = pay; o.paid = true;
@@ -248,7 +361,7 @@ function staffInit(pin) {
   checkPin_(pin);
   const s = getSettings_();
   return { settings: publicSettings_(s), menu: cleanMenu_(getMenu_()), orders: liveOrders_(),
-           url: s.webUrl || ScriptApp.getService().getUrl(), opt: OPT, shot: SHOT_PRICE };
+           url: s.webUrl || ScriptApp.getService().getUrl(), appUrl: ScriptApp.getService().getUrl(), opt: OPT, shot: SHOT_PRICE };
 }
 function liveOrders_() {
   const today = dk_(Date.now());
@@ -264,12 +377,13 @@ function staffSetStatus(pin, id, status) {
   if (['new','wait','make','ready','done'].indexOf(status) < 0) throw new Error('สถานะไม่ถูกต้อง');
   return updateOrder_(id, o => { if (o.status === 'void') throw new Error('บิลนี้ถูกยกเลิกแล้ว'); o.status = status; });
 }
-function staffPay(pin, id, pay, received) {
+function staffPay(pin, id, pay, received, member, redeem) {
   checkPin_(pin);
+  const s = getSettings_();
   return updateOrder_(id, o => {
     if (o.status === 'void') throw new Error('บิลนี้ถูกยกเลิกแล้ว');
     if (o.paid) throw new Error('บิลนี้ชำระแล้ว');
-    applyPay_(o, pay, received);
+    finishPay_(o, s, pay, received, member, redeem);
   });
 }
 function staffVoid(pin, id) {
@@ -277,6 +391,10 @@ function staffVoid(pin, id) {
   const o = updateOrder_(id, x => { if (x.status === 'void') throw new Error('บิลนี้ถูกยกเลิกแล้ว'); x.status = 'void'; });
   const menu = getMenu_(), msh = sheet_('Menu');
   o.items.forEach(it => { const m = menu.find(x => x.id === it.id); if (m && m.stock !== null) { m.stock += it.qty; msh.getRange(m._row, 7).setValue(m.stock); } });
+  if (o.member && o.paid) {
+    const mm = memberRow_(o.member);
+    if (mm) { mm.points = Math.max(0, mm.points + (o.ptsUsed || 0) - (o.ptsEarned || 0)); mm.spent = Math.max(0, mm.spent - o.total); mm.visits = Math.max(0, mm.visits - 1); writeMember_(mm); }
+  }
   return o;
 }
 function staffHistory(pin, date) {
@@ -360,7 +478,7 @@ function staffSaveSettings(pin, ns) {
   checkPin_(pin);
   const sh = sheet_('Settings');
   const vals = sh.getDataRange().getValues();
-  const allowed = ['shop','addr','footer','vatMode','vatRate','promptpay','cats','tableOrdering','tables','webUrl','pin'];
+  const allowed = ['shop','addr','footer','vatMode','vatRate','promptpay','cats','tableOrdering','tables','webUrl','pin','loyalty','ptEvery','ptRedeem','ptValue'];
   allowed.forEach(k => {
     if (ns[k] === undefined) return;
     let v = ns[k];

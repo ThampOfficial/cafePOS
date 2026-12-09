@@ -28,6 +28,9 @@
 - `Code.gs` คือฝั่งเซิร์ฟเวอร์ ใช้ชีต Settings, Menu และ Orders คำนวณราคาที่เซิร์ฟเวอร์ ตัดสต็อกอัตโนมัติ และคืนสต็อกเมื่อยกเลิกบิล
 - `Index.html` คือหน้า POS สำหรับพนักงาน ต้องเข้าด้วย PIN
 - `Order.html` คือหน้าสั่งของลูกค้า เปิดผ่านลิงก์ `?t=<เลขโต๊ะ>`
+- `Kitchen.html` คือจอครัว/บาริสต้า เปิดผ่านลิงก์ `?view=kds` ใส่ PIN เดียวกับ POS
+
+V3: สะสมแต้ม (ชีต Members ใส่เบอร์ตอนเก็บเงิน), ปิดยอดรายวัน (ปุ่มในหน้ารายงาน บันทึกลงชีต Closes), จอครัวแยก
 
 ใช้งานจริง: https://script.google.com/macros/s/AKfycbwdAGn0HjS53mNOiekgqmEoIZ4CRgnL__660uh_QODEjp6c4p9qSeNanXhAdJYHCQBudw/exec
 ลิงก์ลูกค้า: https://thampofficial.github.io/cafePOS/order.html?t=<เลขโต๊ะ>

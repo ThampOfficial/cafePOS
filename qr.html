@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR ประจำโต๊ะ · Cafe POS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--ink:#18221E;--muted:#5A6862;--accent:#1F5C4A;--line:#D6DDD7}
+*{box-sizing:border-box}
+body{margin:0;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;color:var(--ink);background:#F3F5F2}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:16px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0}
+.bar label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.bar input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.bar button{font:inherit;font-weight:600;padding:9px 18px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+.bar p{margin:0;font-size:13px;color:var(--muted);flex-basis:100%}
+.sheet{display:grid;grid-template-columns:repeat(2,1fr);gap:8mm;padding:10mm;max-width:210mm;margin:0 auto}
+.card{background:#fff;border:1px dashed #9AA7A0;border-radius:4mm;padding:7mm 5mm;text-align:center;display:grid;gap:3mm;justify-items:center;break-inside:avoid;page-break-inside:avoid}
+.shop{font-family:"Bai Jamjuree",sans-serif;font-weight:600;font-size:15pt;color:var(--accent)}
+.tno{font-family:"Bai Jamjuree",sans-serif;font-weight:700;font-size:30pt;line-height:1}
+.q{background:#fff;padding:2mm}
+.q img,.q canvas{display:block;width:62mm!important;height:62mm!important}
+.cta{font-size:12.5pt;font-weight:500}
+.url{font-size:7pt;color:var(--muted);word-break:break-all}
+@page{size:A4;margin:0}
+@media print{body{background:#fff}.bar{display:none}.sheet{padding:10mm;gap:8mm}.card:nth-child(4n){break-after:page;page-break-after:always}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <label>ชื่อร้าน<input id="shop" placeholder="ไม่ใส่ก็ได้"></label>
+  <label>จากโต๊ะ<input id="from" type="number" min="1" value="1" style="width:80px"></label>
+  <label>ถึงโต๊ะ<input id="to" type="number" min="1" value="10" style="width:80px"></label>
+  <button id="go">สร้าง QR</button>
+  <button id="pr">พิมพ์</button>
+  <p>หน้า A4 ละ 4 โต๊ะ ตัดตามเส้นประแล้วแปะโต๊ะ ลูกค้าสแกนแล้วจะเข้าหน้าสั่งของโต๊ะนั้นทันที</p>
+</div>
+<div class="sheet" id="sheet"></div>
+<script>
+var BASE = 'https://thampofficial.github.io/cafePOS/order.html?t=';
+var $ = function (id) { return document.getElementById(id); };
+var qs = new URLSearchParams(location.search);
+if (qs.get('shop')) $('shop').value = qs.get('shop');
+if (qs.get('from')) $('from').value = qs.get('from');
+if (qs.get('to') || qs.get('n')) $('to').value = qs.get('to') || qs.get('n');
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function build() {
+  var a = Math.max(1, parseInt($('from').value) || 1), b = Math.max(a, Math.min(a + 199, parseInt($('to').value) || a));
+  var shop = $('shop').value.trim(), el = $('sheet');
+  el.innerHTML = '';
+  for (var t = a; t <= b; t++) {
+    var c = document.createElement('div');
+    c.className = 'card';
+    c.innerHTML = (shop ? '<div class="shop">' + esc(shop) + '</div>' : '') +
+      '<div class="tno">โต๊ะ ' + t + '</div><div class="q"></div>' +
+      '<div class="cta">สแกนเพื่อดูเมนูและสั่งได้เลย</div><div class="url">' + esc(BASE + t) + '</div>';
+    el.appendChild(c);
+    if (typeof QRCode !== 'undefined') new QRCode(c.querySelector('.q'), { text: BASE + t, width: 512, height: 512, correctLevel: QRCode.CorrectLevel.M });
+    else c.querySelector('.q').textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ';
+  }
+}
+$('go').onclick = build;
+$('pr').onclick = function () { window.print(); };
+build();
+</script>
+</body>
+</html>

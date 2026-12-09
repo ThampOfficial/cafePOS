@@ -33,6 +33,8 @@
 ลิงก์ลูกค้า: https://thampofficial.github.io/cafePOS/order.html?t=<เลขโต๊ะ>
 (`order.html` ส่งต่อไปที่ Apps Script ถ้า deploy ใหม่แล้วลิงก์เปลี่ยน ให้แก้ตัวแปร `APP` ใน `order.html`)
 
+พิมพ์ QR ประจำโต๊ะ: https://thampofficial.github.io/cafePOS/qr.html (เลือกช่วงเลขโต๊ะ ใส่ชื่อร้าน แล้วกดพิมพ์ หน้า A4 ละ 4 โต๊ะ)
+
 ### ติดตั้ง
 
 1. สร้าง Google Sheet ใหม่ แล้วไปที่ ส่วนขยาย → Apps Script

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สั่งจากโต๊ะ</title>
+<script>
+// ลิงก์ Web app ของ Apps Script ถ้า deploy ใหม่แล้วลิงก์เปลี่ยน ให้แก้บรรทัดนี้บรรทัดเดียว
+var APP = 'https://script.google.com/macros/s/AKfycbwykIxRCIgMfzRHVnXSgdnNGY3wF3gm6RuFjJZVIG3AqtgyK5ZOth3YvO_b9HVyoUucFw/exec';
+var t = new URLSearchParams(location.search).get('t');
+if (t) location.replace(APP + '?t=' + encodeURIComponent(t));
+</script>
+<style>body{font-family:system-ui,sans-serif;text-align:center;padding:60px 16px;color:#5A6862}</style>
+</head>
+<body>
+<p id="m">กำลังเปิดเมนู…</p>
+<script>if(!t)document.getElementById('m').innerHTML='ไม่พบเลขโต๊ะ<br>กรุณาสแกน QR ที่ติดบนโต๊ะอีกครั้ง';</script>
+</body>
+</html>

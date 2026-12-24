@@ -248,7 +248,7 @@ function buildOrder(items,disc,s,pay){
   return {id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),items:items.map(x=>({...x})),...c,pay,status:'wait',ts:Date.now()};
 }
 
-const defaults=()=>{const settings={shop:'ร้านกาแฟ เมล็ดคั่วเช้า',addr:'สาขาหน้าตลาด · โทร 08x-xxx-xxxx',vatMode:'none',vatRate:7,promptpay:'0812345678',cats:['กาแฟ','ชา','อื่นๆ','เบเกอรี่'],footer:'ขอบคุณที่แวะมานะคะ'};const menu=seedMenu();return {settings,menu,orders:seedOrders(menu,settings)}};
+const defaults=()=>{const settings={shop:'ร้านกาแฟ เมล็ดคั่วเช้า',addr:'สาขาหน้าตลาด · โทร 08x-xxx-xxxx',vatMode:'none',vatRate:7,promptpay:'',cats:['กาแฟ','ชา','อื่นๆ','เบเกอรี่'],footer:'ขอบคุณที่แวะมานะคะ'};const menu=seedMenu();return {settings,menu,orders:seedOrders(menu,settings)}};
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.menu)S=defaults();

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cafe POS V4</title>
+<meta name="claude:search" content="Thai coffee shop point-of-sale demo and installer. Try four linked screens on sample data: the cashier POS, the customer's phone ordering page, the kitchen display and the queue calling board. A fifth tab has copy buttons and steps to install it on Google Sheets with Apps Script. Dark espresso and gold coffee look. ระบบขายหน้าร้านกาแฟ สั่งจากโต๊ะ จอครัว จอเรียกคิว">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Anuphan:wght@400;500;600&display=swap">
+<style>
+/* แถบบนสีเอสเปรสโซ เลือกจอที่จะลอง ข้างล่างคือระบบจริงเต็มพื้นที่ จอกว้างมีมือถือลูกค้าเปิดคู่กัน */
+:root{color-scheme:light dark;--bar:#3B2519;--bar-ink:#FFF8F0;--crema:#C98A2E;--bg:light-dark(#ECEAE7,#17110E);--surface:light-dark(#FFFFFF,#221915);--ink:light-dark(#2A1B14,#F3E9E1);--muted:light-dark(#6E6157,#A89A90);--line:light-dark(#DDD6CE,#3A2D26);--soft:light-dark(#F7EAD3,#3C2B17);--go:light-dark(#3B2519,#E9B872);--go-ink:light-dark(#FFF8F0,#22150E);--ok:light-dark(#2F7A4C,#6CC08C);
+  --head:"Mitr","Anuphan",system-ui,sans-serif;--body:"Anuphan",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--bg);color:var(--ink);font:16px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--head);font-weight:500;margin:0;line-height:1.25;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--crema);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--bar);color:var(--bar-ink);display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:max(10px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+h1{font-size:20px}
+h1 small{font:400 13px var(--body);opacity:.72;margin-left:8px;white-space:nowrap}
+nav{display:flex;gap:4px;order:3;flex:1 0 100%;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+nav button{flex:none;border:0;background:none;border-radius:999px;padding:9px 15px;min-height:42px;font-size:15px;opacity:.72;transition:opacity .15s,background .15s}
+nav button:hover{opacity:1}
+nav button[aria-selected=true]{opacity:1;background:var(--crema);color:#2A1B14;font-weight:600}
+#reset{margin-left:auto;border:1px solid rgba(255,248,240,.35);background:none;border-radius:999px;padding:6px 14px;font-size:14px}
+@media (min-width:860px){nav{order:0;flex:0 1 auto;margin:0;padding:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cafe POS V4<small>ข้อมูลตัวอย่าง</small></h1>
+  <nav role="tablist" aria-label="เลือกหน้าจอ">
+    <button role="tab" data-v="pos">หน้าร้าน</button>
+    <button role="tab" data-v="order" class="narrow">มือถือลูกค้า</button>
+    <button role="tab" data-v="kitchen">จอครัว</button>
+    <button role="tab" data-v="board">จอเรียกคิว</button>
+    <button role="tab" data-v="install">วิธีลง</button>
+  </nav>
+  <button id="reset">เริ่มข้อมูลใหม่</button>
+</header>
+
+<style>
+#stage{height:100%;display:grid;background:#1B120D}
+#stage iframe{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+#screens{position:relative;height:100%}
+#phone{display:none}
+@media (min-width:1220px){
+  #stage{grid-template-columns:minmax(0,1fr) 404px}
+  .narrow{display:none}
+  #phone{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;justify-items:center;padding:16px 14px;color:#FFF8F0;text-align:center}
+  #phone h2{font-size:17px}
+  #phone p{margin:0;font-size:14.5px;color:#D9C8BC}
+  #phone .dev{width:372px;height:100%;max-height:800px;align-self:center;border:9px solid #0B0705;border-radius:40px;overflow:hidden;box-shadow:0 0 0 1.5px #4A372C,0 24px 60px -20px #000}
+}
+</style>
+<main id="stage">
+  <div id="screens"></div>
+  <aside id="phone"><h2>มือถือลูกค้า โต๊ะ 4</h2><div class="dev"></div><p>สั่ง เรียกพนักงาน หรือแนบสลิปจากเครื่องนี้<br>แล้วดูหน้าร้านกับจอครัวเด้งเตือน</p></aside>
+</main>
+
+<style>
+#how{overflow:auto;padding:28px max(16px,env(safe-area-inset-right,0px)) calc(48px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.in{max-width:860px;margin:0 auto;display:grid;gap:34px}
+#how h2{font-size:clamp(26px,5.4vw,36px)}
+#how h3{font-size:20px}
+#how p{margin:0;max-width:62ch}
+.lead{color:var(--muted);margin-top:8px!important}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:26px;counter-reset:s}
+ol>li{counter-increment:s;position:relative;padding-left:60px}
+ol>li::before{content:counter(s);font:500 20px/44px var(--head);width:44px;height:44px;border-radius:50%;background:var(--soft);text-align:center;position:absolute;left:0;top:0}
+ol h3{line-height:44px!important}
+ol p+p{margin-top:6px}
+.files{display:grid;gap:8px;margin-top:10px}
+.file{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:14px;padding:10px 10px 10px 16px}
+.file b{font-weight:600}
+.file span{color:var(--muted);font-size:14px;display:block;line-height:1.4}
+.file button{margin-left:auto;flex:none;border:0;border-radius:999px;background:var(--go);color:var(--go-ink);font-weight:600;padding:10px 18px;min-height:44px}
+.file button.ok{background:var(--ok);color:light-dark(#fff,#10231A)}
+.note{background:var(--soft);border-radius:14px;padding:14px 18px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--muted);font-size:14.5px}
+td:first-child{width:46%;font-weight:600}
+kbd{font:inherit;background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:1px 8px;white-space:nowrap}
+#manual textarea{width:100%;height:180px;font:13px/1.5 ui-monospace,monospace;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit;padding:12px}
+a{color:inherit;text-underline-offset:3px}
+</style>
+<section id="how" hidden><div class="in">
+  <div><h2>วางโค้ด 5 ไฟล์ แล้วกด Deploy</h2>
+    <p class="lead">ทำบนคอมพิวเตอร์ที่ล็อกอิน Google ของเจ้าของชีต ทำตอนร้านปิด ลิงก์เดิมและ QR ที่ติดโต๊ะใช้ต่อได้ ข้อมูลเดิมในชีตไม่หาย</p></div>
+  <ol>
+    <li><h3>สำรองของเดิมก่อน</h3><p>เปิด Google Sheet ของร้าน แล้วเลือก ไฟล์ → ทำสำเนา สำเนานี้เก็บทั้งข้อมูลและโค้ดเก่าไว้</p></li>
+    <li><h3>วางโค้ดทับไฟล์เดิม 3 ไฟล์</h3><p>ในชีตตัวจริง เลือก ส่วนขยาย → Apps Script คลิกไฟล์ทางซ้าย กด <kbd>Ctrl A</kbd> แล้ววางทับทั้งหมด (Mac ใช้ <kbd>⌘ A</kbd>)</p>
+      <div class="files" data-f="Code,Index,Order"></div></li>
+    <li><h3>สร้างไฟล์ใหม่ 2 ไฟล์</h3><p>กด + ข้าง Files เลือก HTML พิมพ์ชื่อให้ตรงตัว ไม่ต้องใส่ .html ลบของที่มีอยู่แล้ววาง (ถ้ามี Kitchen อยู่แล้ว วางทับได้เลย)</p>
+      <div class="files" data-f="Kitchen,Board"></div></li>
+    <li><h3>บันทึก แล้วกด Run ที่ setup</h3><p>กด <kbd>Ctrl S</kbd> คลิกไฟล์ Code.gs ให้เปิดอยู่ เลือกฟังก์ชัน <b>setup</b> บนแถบเครื่องมือ แล้วกด Run ระบบจะเพิ่มคอลัมน์ที่ขาดให้เอง</p>
+      <p>Google จะขอสิทธิ์: Sheets เก็บข้อมูลร้าน, Drive เก็บรูปเมนูและสลิป, อีเมลและตั้งเวลา ใช้ส่งสรุปยอดทุกคืน ถ้าขึ้นว่า “Google hasn’t verified this app” นั่นเพราะเป็นสคริปต์ของคุณเอง กด Advanced แล้วกด Go to</p></li>
+    <li><h3>Deploy เวอร์ชันใหม่</h3><p>Deploy → Manage deployments → กดรูปดินสอ → Version เลือก <b>New version</b> → Deploy ห้ามกด New deployment เพราะลิงก์จะเปลี่ยน</p></li>
+    <li><h3>รีเฟรชทุกเครื่อง แล้วตั้งค่า</h3><p>เปิด POS เข้าด้วย PIN เดิม ถ้ายังเป็น 1234 ให้เปลี่ยนทันทีที่ ตั้งค่า → พนักงาน จากนั้นดูว่าเขตเวลาของร้านถูกต้อง แล้วใส่ต้นทุนเมนูเพื่อให้รายงานคิดกำไรได้</p></li>
+  </ol>
+  <p class="note"><b>ลงครั้งแรก ยังไม่มีชีต?</b> สร้าง Google Sheet เปล่าแล้วทำตั้งแต่ข้อ 2 ส่วนข้อ 5 ใช้ Deploy → New deployment → Web app ตั้ง Execute as เป็น Me และ Who has access เป็น Anyone PIN แรกคือ 1234</p>
+  <p class="note"><b>ลงแล้วมีปัญหา?</b> กลับไปใช้ตัวเดิมได้ที่ Deploy → Manage deployments → ดินสอ → Version เลือกเลขก่อนหน้า</p>
+  <div id="manual" hidden><h3>คัดลอกเองจากช่องนี้</h3><p>เบราว์เซอร์นี้ไม่ให้ปุ่มคัดลอกทำงาน เลือกข้อความทั้งหมดในช่องแล้วคัดลอกได้เลย</p><textarea id="manualText" readonly aria-label="โค้ดที่จะคัดลอก"></textarea></div>
+  <div><h3>ของใหม่อยู่ตรงไหน</h3><table><thead><tr><th>อยากทำ</th><th>กดที่</th></tr></thead><tbody id="where"></tbody></table></div>
+</div></section>
+
+<script src="backend.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+const NAMES={pos:'หน้าร้าน',order:'มือถือลูกค้า',kitchen:'จอครัว',board:'จอเรียกคิว'};
+const FILES={Code:['Code.gs','ฝั่งเซิร์ฟเวอร์ เก็บข้อมูลลงชีต'],Index:['Index','หน้า POS ของพนักงาน'],Order:['Order','หน้าสั่งของลูกค้าที่โต๊ะ'],Kitchen:['Kitchen','จอครัว'],Board:['Board','จอเรียกคิว']};
+const WHERE=[['เก็บเงินรวมทั้งโต๊ะ หรือเลือกบางบิล','ขาย → รอเก็บเงิน'],['พักบิล หรือส่งทำก่อนแล้วจ่ายทีหลัง','ปุ่มใต้ตะกร้าในหน้าขาย'],['แยกยอดทานที่ร้าน กลับบ้าน Grab','แถบบนสุดของตะกร้า แก้ชื่อได้ที่ ตั้งค่า → ร้าน'],
+ ['พิมพ์สติกเกอร์ติดแก้ว','หลังรับเงิน หรือรูปแก้วบนใบคิว'],['เปิดจอเรียกคิวบนทีวี','ตั้งค่า → จอ & เครื่องพิมพ์'],['ให้พนักงานแต่ละคนมี PIN','ตั้งค่า → พนักงาน'],['แก้ราคาตัวเลือก เพิ่มท็อปปิ้ง','ตั้งค่า → ตัวเลือกเครื่องดื่ม'],
+ ['นับเงินในลิ้นชักและปิดยอด','บิล → ลิ้นชักเงินสด หรือ ปิดยอด'],['ดูกำไรขั้นต้น','ใส่ต้นทุนที่หน้าเมนู แล้วเปิดรายงาน'],['รับอีเมลสรุปยอดทุกคืน','ตั้งค่า → สรุปทุกคืน'],['เรียกพนักงาน ขอเช็คบิล แนบสลิป','ลูกค้ากดจากมือถือ ร้านเห็นแถบสีทองด้านบน']];
+const wide=matchMedia('(min-width:1220px)'),frames={},code={};let view='pos';
+
+/* ---------- จอลองเล่น ---------- */
+// เข้าระบบเป็นเจ้าของให้เลย กดชื่อมุมขวาบนเพื่อออกแล้วลองเป็นพนักงานได้
+function signIn(){try{if(!localStorage.getItem('cafe-pos-gas-key'))localStorage.setItem('cafe-pos-gas-key',CAFE.call('staffLogin',['123456']).key)}catch(e){}}
+function open(id,page,host){
+  if(frames[id])return;
+  const f=frames[id]=document.createElement('iframe');f.src=page+'.html';f.title=NAMES[page];f.allow='clipboard-write; autoplay; screen-wake-lock';host.appendChild(f);
+}
+function show(v){
+  if(!NAMES[v]&&v!=='install')v='pos';
+  if(wide.matches&&v==='order')v='pos';
+  view=v;$('#stage').hidden=v==='install';$('#how').hidden=v!=='install';
+  all('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  const on=$('[role=tab][aria-selected=true]'),n=on.parentNode;n.scrollLeft=on.offsetLeft-n.offsetLeft-(n.clientWidth-on.offsetWidth)/2;
+  if(v!=='install'){signIn();open(v,v,$('#screens'));if(wide.matches)open('side','order',$('#phone .dev'))}
+  for(const k in frames)if(k!=='side')frames[k].hidden=k!==v;
+}
+$('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;show(b.dataset.v);try{location.hash=b.dataset.v}catch(e){}};
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==view)show(h)});
+wide.onchange=()=>show(view);
+let armed=0;const reset=$('#reset');
+reset.onclick=()=>{
+  if(!armed){armed=setTimeout(()=>{armed=0;reset.textContent='เริ่มข้อมูลใหม่'},3000);reset.textContent='กดอีกครั้งเพื่อล้าง';return}
+  clearTimeout(armed);armed=0;reset.textContent='เริ่มข้อมูลใหม่';for(const k in frames){frames[k].remove();delete frames[k]}CAFE.reset();show(view);
+};
+
+/* ---------- วิธีลง ---------- */
+all('.files').forEach(el=>{el.innerHTML=el.dataset.f.split(',').map(k=>`<div class="file"><div><b>${FILES[k][0]}</b><span>${FILES[k][1]}</span></div><button id="copy-${k}" data-copy="${k}" disabled>กำลังโหลด…</button></div>`).join('')});
+$('#where').innerHTML=WHERE.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+Object.keys(FILES).forEach(k=>{const b=$('#copy-'+k);fetch('code/'+k+'.txt').then(r=>r.ok?r.text():Promise.reject()).then(t=>{code[k]=t;b.disabled=false;b.textContent='คัดลอก'}).catch(()=>b.textContent='โหลดไม่สำเร็จ')});
+$('#how').onclick=e=>{
+  const b=e.target.closest('[data-copy]');if(!b)return;const t=code[b.dataset.copy];
+  const done=()=>{b.textContent='คัดลอกแล้ว';b.classList.add('ok');$('#manual').hidden=true},manual=()=>{const m=$('#manualText');$('#manual').hidden=false;m.value=t;m.scrollIntoView({block:'center'});m.focus();m.select()};
+  try{navigator.clipboard.writeText(t).then(done,manual)}catch(err){manual()}
+};
+show(location.hash.slice(1)||'pos');
+}
+</script>
+</body>
+</html>

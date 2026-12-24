@@ -1,0 +1,4 @@
+node_modules
+site
+e2e/shots
+package-lock.json

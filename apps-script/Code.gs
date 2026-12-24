@@ -143,7 +143,7 @@ function dk_(ts) { return Utilities.formatDate(new Date(ts), tz_(), 'yyyy-MM-dd'
 // เขียนข้อมูลทีละคน: เขียนลงชีตให้เสร็จก่อนปล่อยล็อก แล้วบอกทุกจอว่ามีของใหม่
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(20000)) throw new Error('ระบบกำลังบันทึกรายการอื่นอยู่ ลองอีกครั้ง');
   try { const r = fn(); SpreadsheetApp.flush(); bump_(); return r; }
   finally { lock.releaseLock(); }
 }
@@ -301,7 +301,7 @@ function rowToOrder_(r) {
 // บิลจากเวอร์ชันก่อนโดนชีตแปลงวันที่ไปแล้ว ใช้เวลาที่ขายจริงแทน
 function dateOf_(d, ts) { d = txt_(d); return /^\d{4}-\d\d-\d\d$/.test(d) ? d : ts ? dk_(Number(ts)) : d; }
 function orderToRow_(o) {
-  return ORD_COLS.map(k => k === 'items' ? JSON.stringify(o.items) : ORD_TEXT.indexOf(k) >= 0 ? text_(o[k]) : o[k] === null || o[k] === undefined ? '' : o[k]);
+  return ORD_COLS.map(k => k === 'id' ? o.id : k === 'items' ? JSON.stringify(o.items) : ORD_TEXT.indexOf(k) >= 0 ? text_(o[k]) : o[k] === null || o[k] === undefined ? '' : o[k]);
 }
 // ไม่ส่งต้นทุนและรหัสไฟล์สลิปออกไปหน้าเว็บ
 function orderOut_(o) {
@@ -336,7 +336,8 @@ function loadOrder_(id) {
   o._row = cell.getRow();
   return o;
 }
-function saveOrder_(o) { sheet_('Orders').getRange(o._row, 1, 1, ORD_COLS.length).setValues([orderToRow_(o)]); }
+// ไม่เขียนทับรหัสบิล (คอลัมน์ A) เพราะใช้ค้นหาแถวแบบตรงทุกตัวอักษร
+function saveOrder_(o) { sheet_('Orders').getRange(o._row, 2, 1, ORD_COLS.length - 1).setValues([orderToRow_(o).slice(1)]); }
 
 /* ---------- ราคา (คิดที่เซิร์ฟเวอร์เท่านั้น) ---------- */
 // เมนูที่ทำได้บางแบบ (เช่น เย็นอย่างเดียว): ราคาในเมนูคือราคาของแบบที่ถูกที่สุดที่ทำได้ แบบอื่นบวกจากตรงนั้น

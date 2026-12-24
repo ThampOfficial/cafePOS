@@ -53,7 +53,7 @@ main{overflow:auto;min-width:0;padding:22px max(20px,env(safe-area-inset-right,0
 .usr i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
 .usr.off i{background:var(--bad);box-shadow:none}
 
-.search{flex:1 1 220px;max-width:340px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.search{flex:1 1 120px;min-width:0;max-width:340px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
 .chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 16px;font-size:14px;color:var(--muted)}
 .chip:hover{color:var(--ink)}
@@ -322,7 +322,6 @@ summary{cursor:pointer;font-size:14px;color:var(--muted)}
   aside.cart{position:fixed;inset:auto 0 0 0;max-height:88%;z-index:40;border-left:0;border-radius:20px 20px 0 0;box-shadow:0 -14px 40px rgba(0,0,0,.28);padding-bottom:env(safe-area-inset-bottom,0px);transform:translateY(105%);transition:transform .25s}
   aside.cart.open{transform:none}
   .fab{display:flex;position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:30;justify-content:space-between;align-items:center;background:var(--crema);color:#2A1B14;border:0;border-radius:var(--r);padding:14px 18px;font-weight:600;box-shadow:0 10px 24px -8px rgba(0,0,0,.35)}
-  .board{grid-template-columns:1fr}
   .sgrid{grid-template-columns:1fr}
   .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
   /* แถวแรกมีแค่ชื่อหน้ากับคนที่ใช้งาน ปุ่มทั้งหมดลงแถวถัดไป */
@@ -334,7 +333,6 @@ summary{cursor:pointer;font-size:14px;color:var(--muted)}
   .chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px;scrollbar-width:none}
   .chip{flex:none}
   .phone{display:inline-block}
-  .col.none{display:none}
   .cart-list{min-height:96px}
   #cartScrim{display:block;position:fixed;inset:0;z-index:35;background:rgba(30,18,12,.55);opacity:0;pointer-events:none;transition:opacity .2s}
   #cartScrim.open{opacity:1;pointer-events:auto}
@@ -347,6 +345,8 @@ summary{cursor:pointer;font-size:14px;color:var(--muted)}
   @keyframes rise{from{transform:translateY(100%)}}
 }
 @media (max-width:600px){
+  .board{grid-template-columns:1fr}
+  .col.none{display:none}
   .sgrid.keep{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .kpis{gap:10px}
   .kpi{padding:14px}
@@ -528,7 +528,7 @@ const usrTag=()=>`<button class="usr ${UI.online?'':'off'}" data-a="user"><i></i
 const HERE=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return''}})();
 const tzName=z=>z==='Asia/Bangkok'?'ไทย':z.split('/').pop().replace(/_/g,' ');
 const clockIn=z=>{try{return new Date().toLocaleString('en-US',{timeZone:z,dateStyle:'short',timeStyle:'short'})}catch(e){return''}};
-const tzOff=()=>owner()&&HERE&&clockIn(HERE)!==clockIn(S.settings.tz)&&lsGet('-tz')!==HERE+S.settings.tz;
+const tzOff=()=>owner()&&HERE.includes('/')&&clockIn(HERE)!==clockIn(S.settings.tz)&&lsGet('-tz')!==HERE+S.settings.tz;
 function rAlerts(){
   const due=dues();
   $('#alerts').innerHTML=(S.weakPin?`<div class="call bad"><b>PIN ยังเป็นค่าเริ่มต้น</b> ใครมีลิงก์นี้ก็เข้าระบบได้<span class="acts"><button class="btn sm" data-a="tab" data-v="staff">เปลี่ยน PIN</button></span></div>`:'')

@@ -134,7 +134,7 @@ label.btn{display:block;text-align:center;cursor:pointer}
 .payg{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
 .how{display:grid;gap:6px;justify-items:start;font-size:14px;line-height:1.45}
 .how span{opacity:.8}
-.how .btn,.btn.ghost{background:transparent;color:inherit;border-color:rgba(255,248,240,.4);padding:8px 15px;font-size:14.5px}
+.how .btn,.btn.ghost{background:transparent;color:inherit;border-color:rgba(255,248,240,.4);padding:8px 13px;font-size:14.5px;white-space:nowrap}
 .qrbox{background:#fff;padding:10px;border-radius:14px;color:#2A1B14}
 .qrbox img,.qrbox canvas{display:block;max-width:100%}
 .qrimg{width:100%;max-width:340px;justify-self:center;border-radius:14px;border:1px solid var(--line)}
@@ -319,7 +319,7 @@ function rMine(){
     <div>${o.items.map(x=>`<div class="row" style="font-size:15px;align-items:baseline"><span>${x.qty} × ${esc(x.name)}${x.mods?`<br><span class="muted" style="font-size:12.5px">${esc(x.mods)}</span>`:''}</span><span class="num">${fmt(x.unit*x.qty)}</span></div>`).join('')}</div>
     <div class="row" style="font-weight:600"><span>รวม</span><span class="num">${baht(o.total)}</span></div></div>`}).join('')}
    <p class="note" style="text-align:center;margin-top:18px">หน้านี้อัปเดตสถานะเอง ไม่ต้องรีเฟรช</p></div>`;
-  if($('#qr'))drawQr($('#qr'),d,148);
+  if($('#qr'))drawQr($('#qr'),d,136);
   if($('#slip'))$('#slip').onchange=e=>sendSlip(e.target.files[0]);
 }
 function drawQr(el,amt,px){el.innerHTML='';if(typeof QRCode==='undefined'){el.textContent='โหลด QR ไม่สำเร็จ';return}new QRCode(el,{text:ppPayload(M.promptpay,amt),width:px,height:px,correctLevel:QRCode.CorrectLevel.M})}

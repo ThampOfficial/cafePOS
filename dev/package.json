@@ -1,0 +1,17 @@
+{
+  "private": true,
+  "description": "ชุดทดสอบและหน้าลองเล่นของ Cafe POS",
+  "scripts": {
+    "test": "node test.js",
+    "build": "python3 build.py",
+    "e2e": "python3 build.py && node e2e/pos.js && node e2e/order.js && node e2e/phone.js && node e2e/hub.js"
+  },
+  "devDependencies": {
+    "@fontsource/anuphan": "^5.3.1",
+    "@fontsource/mitr": "^5.3.1",
+    "jsqr": "^1.4.0",
+    "playwright": "*",
+    "pngjs": "^7.0.0",
+    "qrcodejs": "^1.0.0"
+  }
+}

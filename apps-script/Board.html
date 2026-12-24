@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Anuphan:wght@400;500;600&display=swap">
+<style>
+/* จอเรียกคิวหน้าเคาน์เตอร์: ฝั่งกว้างคือเลขที่มารับได้ เลขตัวใหญ่บนสลิปสีเครมา ฝั่งแคบคือเลขที่กำลังทำ
+   คิวใหม่เสร็จ: เลขเต็มจอ + เสียงเรียก แล้วย้ายไปอยู่ในช่องรับ */
+:root{--bg:#1B120D;--panel:#241913;--ink:#FFF8F0;--muted:#B3A196;--crema:#E6A94E;--slip:#FBEFD9;--slip-ink:#2A1B14;
+  --f-display:"Mitr","Anuphan",system-ui,sans-serif;--f-body:"Anuphan",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:clamp(16px,1.6vw,28px);line-height:1.35;overflow:hidden;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:20px;padding:max(2.4vh,env(safe-area-inset-top,0px)) max(3vw,env(safe-area-inset-right,0px)) 1.6vh max(3vw,env(safe-area-inset-left,0px))}
+h1,h2{font-family:var(--f-display);font-weight:500;margin:0}
+h1{font-size:1.5em}
+#clock{font-family:var(--f-display);font-size:1.5em;font-variant-numeric:tabular-nums}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:2vw;padding:0 max(3vw,env(safe-area-inset-right,0px)) max(3vh,env(safe-area-inset-bottom,0px)) max(3vw,env(safe-area-inset-left,0px))}
+section{background:var(--panel);border-radius:1.2em;padding:1.2em;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+h2{font-size:1.45em;margin-bottom:.7em}
+.ready h2{color:var(--crema)}
+.nums{display:grid;gap:.8em;align-content:start;font-family:var(--f-display);font-weight:500;font-variant-numeric:tabular-nums}
+/* เลขน้อยตัวใหญ่ เลขเยอะค่อยย่อลง (--c = จำนวนช่องต่อแถว) */
+#ready{--c:2;--w:58vw;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:1.4vw}
+#ready button{border:0;cursor:pointer;color:var(--slip-ink);background:var(--slip);font:inherit;font-size:calc(var(--w)/var(--c)*.34);line-height:1;padding:.2em 0 .34em;border-radius:.14em .14em 0 0;
+  -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 9px) no-repeat,radial-gradient(circle 7px at 50% 100%,transparent 6.5px,#000 7px) bottom/16px 10px repeat-x;
+          mask:linear-gradient(#000 0 0) top/100% calc(100% - 9px) no-repeat,radial-gradient(circle 7px at 50% 100%,transparent 6.5px,#000 7px) bottom/16px 10px repeat-x}
+#ready button.new{background:var(--crema)}
+#make{grid-template-columns:repeat(auto-fill,minmax(2.6em,1fr));gap:.25em .6em;font-size:clamp(28px,4vw,76px);line-height:1.2;color:var(--muted)}
+.empty{color:var(--muted);font-family:var(--f-body);font-weight:400;font-size:1rem;grid-column:1/-1}
+#call{position:fixed;inset:0;z-index:5;background:var(--crema);color:var(--slip-ink);display:grid;place-content:center;justify-items:center;text-align:center;animation:in .3s ease-out}
+#call b{font-family:var(--f-display);font-weight:500;font-size:min(42vw,62vh);line-height:.95;font-variant-numeric:tabular-nums}
+#call span{font-family:var(--f-display);font-size:min(7vw,9vh)}
+@keyframes in{from{opacity:0}}
+#snd{position:fixed;left:50%;bottom:calc(3vh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:4;border:0;border-radius:999px;background:var(--ink);color:var(--slip-ink);font:600 1em var(--f-body);padding:.7em 1.5em;cursor:pointer;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+:focus-visible{outline:3px solid var(--crema);outline-offset:3px}
+@media (orientation:portrait){body{font-size:clamp(16px,3vw,30px)}main{grid-template-columns:1fr;grid-template-rows:minmax(0,1.7fr) minmax(0,1fr)}#ready{--w:86vw}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header><h1 id="shop">จอเรียกคิว</h1><span id="clock"></span></header>
+<main>
+  <section class="ready"><h2>เชิญรับเครื่องดื่ม</h2><div class="nums" id="ready"></div></section>
+  <section><h2>กำลังทำ</h2><div class="nums" id="make"></div></section>
+</main>
+<div id="call" role="status" hidden><b></b><span>เชิญรับเครื่องดื่มค่ะ</span></div>
+<button id="snd">แตะเพื่อเปิดเสียงเรียกคิว</button>
+<script>
+const $=s=>document.querySelector(s),pad3=n=>String(n).padStart(3,'0'),KEEP=15*60000; // เลขที่ค้างเกิน 15 นาทีซ่อนเอง
+let REV='',TZ='Asia/Bangkok',READY=[],MAKE=[],since={},first=true,line=[],calling=false,on=false,AC=null;
+function api(fn,...a){return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a))}
+function poll(){api('publicBoard',REV).then(d=>{
+  if(!d||d.same){draw();return}
+  REV=d.rev;TZ=d.tz||TZ;$('#shop').textContent=d.shop;MAKE=d.make;tick();
+  const fresh=d.ready.filter(n=>!READY.includes(n));fresh.forEach(n=>since[n]=Date.now());READY=d.ready;
+  if(!first)line.push(...fresh);first=false;draw();next();
+}).catch(()=>{})}
+function draw(){
+  const show=READY.filter(n=>Date.now()-since[n]<KEEP).sort((a,b)=>since[b]-since[a]||b-a);
+  const h=show.map((n,i)=>`<button data-n="${n}" class="${i===0&&Date.now()-since[n]<60000?'new':''}" aria-label="เรียกคิว ${n} อีกครั้ง">${pad3(n)}</button>`).join('')||'<span class="empty">ยังไม่มีคิวที่พร้อมรับ</span>';
+  $('#ready').style.setProperty('--c',show.length<3?2:show.length<7?3:show.length<13?4:5);
+  if($('#ready').innerHTML!==h)$('#ready').innerHTML=h;
+  $('#make').innerHTML=MAKE.map(n=>`<span>${pad3(n)}</span>`).join('')||'<span class="empty">ไม่มีคิวค้าง</span>';
+}
+// เรียกทีละเลข: เสียงกระดิ่ง เลขเต็มจอ แล้วอ่านออกเสียง
+function next(){
+  if(calling||!line.length)return;calling=true;const n=line.shift();
+  $('#call b').textContent=pad3(n);$('#call').hidden=false;chime();setTimeout(()=>speak('หมายเลข '+n+' เชิญรับเครื่องดื่มค่ะ'),650);
+  setTimeout(()=>{$('#call').hidden=true;calling=false;next()},5200);
+}
+function chime(){if(!on||!AC)return;try{[784,988,1319].forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.connect(g);g.connect(AC.destination);const t=AC.currentTime+i*.17;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.32,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.5);o.start(t);o.stop(t+.55)})}catch(e){}}
+function speak(t){if(!on||!window.speechSynthesis)return;try{const v=speechSynthesis.getVoices().find(x=>/^th/i.test(x.lang));if(!v)return;const u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;u.rate=.92;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+let lockOn=null;function awake(){try{if(!lockOn&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{lockOn=l;l.onrelease=()=>lockOn=null}).catch(()=>{})}catch(e){}}
+$('#snd').onclick=()=>{on=true;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}$('#snd').hidden=true;chime();awake();try{speechSynthesis.getVoices()}catch(e){}};
+$('#ready').onclick=e=>{const b=e.target.closest('button');if(b&&!line.includes(+b.dataset.n)){line.push(+b.dataset.n);next()}};
+function tick(){const o={hour:'2-digit',minute:'2-digit'};try{$('#clock').textContent=new Date().toLocaleTimeString('th-TH',{...o,timeZone:TZ})}catch(e){$('#clock').textContent=new Date().toLocaleTimeString('th-TH',o)}}
+setInterval(tick,10000);tick();setInterval(poll,4000);poll();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on)awake()});
+</script>
+</body>
+</html>
